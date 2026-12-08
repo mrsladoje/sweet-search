@@ -1,11 +1,11 @@
 \begin{abstract}
 \noindent
-Libraries that compute late-interaction (MaxSim) scores for ColBERT-style reranking differ in normalization, clamping and padding, so a latency comparison without a correctness check compares different functions.
-We present \benchname (Late-Interaction Reranking Kernels), which checks each implementation against a float64 reference of its own scoring contract on rerank calls captured from the open-source code-search engine sweet-search and from two BEIR datasets.
-It compares sweet-maxsim, the engine's int4 kernel, with NumPy, PyTorch, maxsim-cpu, NextPlaid and NumKong on five CPUs under a recorded freeze.
-The checks found two new library defects, among them invalid NumKong scores on Intel CPUs with AMX, and confirmed a known one.
+Late-interaction (MaxSim) libraries for ColBERT-style reranking differ in normalization, clamping and padding, so a latency comparison without a correctness check compares different functions.
+We present \benchname (Late-Interaction Reranking Kernels), which checks each implementation against a float64 reference of its own scoring contract on rerank calls from the open-source code-search engine sweet-search and two BEIR datasets.
+It compares the engine's int4 kernel, sweet-maxsim, with NumPy, PyTorch, maxsim-cpu, NextPlaid and NumKong on five CPUs under a recorded freeze.
+The checks found two new defects, including invalid NumKong scores on Intel AMX CPUs, and confirmed a known one.
 Choices almost harmless on ColBERTv2 are costly on answerai-colbert-small, whose candidate scores lie close together: the int4 rule loses up to \nm{r.q.intel.nfcorpus.answersmall.relabs}\% of its nDCG@10, and NumKong reaches about half of its exact score.
-For ColBERTv2, a pre-registered test ($k = 100$, margin 0.01 nDCG@10) found the int4 rule non-inferior to float32.
+For ColBERTv2, a test fixed before the held-out runs ($k = 100$, margin 0.01 nDCG@10) found the int4 rule non-inferior to float32.
 With warm calls, sweet-maxsim was faster than the fastest exact float32-input library on the same decoded int4 data on fresh BEIR calls on four CPUs (PyTorch was faster on Intel) and \nm{r.best.warm.agent.min}--\nm{r.best.warm.agent.max}$\times$ faster on previously examined coding-agent calls on all five.
-The replay format, references and raw results are released (\href{https://doi.org/10.5281/zenodo.24983320}{doi:10.5281/zenodo.24983320}).
+Code and raw results are released (\href{https://doi.org/10.5281/zenodo.24983320}{doi:10.5281/zenodo.24983320}).
 \end{abstract}

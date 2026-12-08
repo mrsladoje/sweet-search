@@ -204,6 +204,26 @@ def dev(lab):
 
 
 body = macro(body, 'dev', 1, dev)
+# numbered equations: \label{eq:x} in a display prints its number as a tag (LaTeX numbers them 1, 2, ...)
+neq = [0]
+
+
+def eqlabel(m):
+    neq[0] += 1
+    labels[m.group(1)] = str(neq[0])
+    return '\\qquad (' + str(neq[0]) + ')'
+
+
+body = re.sub(r'\\label\{(eq:[^}]*)\}', eqlabel, body)
+
+
+def split_align(m):
+    # Word: one display equation per row, without the alignment marks of align
+    rows = [r.replace('&', '').strip() for r in re.split(r'\\\\\s*\n', m.group(1)) if r.strip()]
+    return '\n'.join('\\[' + r + '\\]' for r in rows)
+
+
+body = re.sub(r'\\begin\{align\}(.*?)\\end\{align\}', split_align, body, flags=re.S)
 sec = sub = subsub = 0
 appendix = False
 tab = fig = 0

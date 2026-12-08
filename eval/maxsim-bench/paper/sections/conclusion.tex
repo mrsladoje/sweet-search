@@ -3,7 +3,7 @@
 
 Libraries that compute MaxSim compute different functions, so \benchname checks each implementation against a float64 reference of its own contract before it times it.
 These checks found two new defects in public libraries and confirmed a known one.
-Choices that are almost harmless on ColBERTv2, where the int4 rule passed a pre-registered non-inferiority test, cost answerai-colbert-small up to \nm{r.q.intel.nfcorpus.answersmall.relabs}\% of its nDCG@10 (relative) under the int4 rule and about half of its exact score under NumKong.
+Choices that are almost harmless on ColBERTv2, where the int4 rule passed a non-inferiority test fixed before the held-out runs, cost answerai-colbert-small up to \nm{r.q.intel.nfcorpus.answersmall.relabs}\% of its nDCG@10 (relative) under the int4 rule and about half of its exact score under NumKong.
 With warm calls, our int4 kernel was \nm{r.best.warm.agent.min}--\nm{r.best.warm.agent.max}$\times$ faster than the fastest exact library with float32 inputs decoded from the same int4 data on captured coding-agent calls on five CPUs, and faster on fresh BEIR calls on four (PyTorch was faster on Intel).
 Late-interaction kernels should therefore be benchmarked against a reference of each scoring contract and on more than one model, because a latency number alone compares different functions and ColBERTv2 alone hides the losses.
 

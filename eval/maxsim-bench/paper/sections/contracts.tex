@@ -4,6 +4,13 @@
 All tested implementations compute ``MaxSim'', but they implement four different rules, and on int4 storage the rules give different numbers for the same call (Table~\ref{tab:contracts}, Figure~\ref{fig:contracts}).
 We write $q_i$ for a raw query token (float32 as stored), $\hat d_j$ for a decoded int4 document token, $n_j$ for its stored norm before quantization, and $\epsilon = 10^{-8}$.
 A score is always the mean over query tokens $i$ of a per-token maximum over document tokens $j$; ColBERT uses the sum, which ranks the same, and the adapters divide sums by the query length.
+The per-token values of the three base rules are
+\begin{align}
+\text{S:}\quad & \max\Bigl(0,\ \max_j \frac{\langle q_i, \hat d_j\rangle}{\|q_i\|\,n_j + \epsilon}\Bigr), \label{eq:S}\\
+\text{S-pre:}\quad & \max_j \Bigl\langle \frac{q_i}{\|q_i\|},\ \frac{\hat d_j}{n_j + \epsilon} \Bigr\rangle, \label{eq:Spre}\\
+\text{C:}\quad & \max_j \cos(x_i, y_j), \label{eq:C}
+\end{align}
+where $x_i$ and $y_j$ are the vectors that the library receives. Table~\ref{tab:contracts} adds the clamp and padding of each rule.
 
 \begin{table}[t]
 \centering\small
@@ -13,10 +20,10 @@ A score is always the mean over query tokens $i$ of a per-token maximum over doc
 \toprule
 contract & per-token value & used by \\
 \midrule
-S & $\max(0, \max_j \langle q_i, \hat d_j\rangle / (\|q_i\|\,n_j + \epsilon))$; float32 arithmetic on int4 storage & sweet-maxsim (all paths) \\
-S-pre & $\max_j \langle q_i/\|q_i\|,\ \hat d_j/(n_j+\epsilon)\rangle$, inputs scaled in float32 before the call; clamp set per configuration & NumPy, PyTorch, maxsim-cpu, NextPlaid, colbert-ai \\
+S & Equation~(\ref{eq:S}); clamp always; float32 arithmetic on int4 storage & sweet-maxsim (all paths) \\
+S-pre & Equation~(\ref{eq:Spre}); inputs scaled in float32 before the call; clamp set per configuration & NumPy, PyTorch, maxsim-cpu, NextPlaid, colbert-ai \\
 S-pre-pad0 & as S-pre, but a document shorter than the call's longest document also gets $\max(0,\cdot)$ (zero padding times a mask) & PyLate (CPU path) \\
-C & $\max_j \cos(x_i, y_j)$ of the vectors the library receives, no epsilon, no clamp; a zero vector has cosine 0 & NumKong \\
+C & Equation~(\ref{eq:C}); no epsilon, no clamp; a zero vector has cosine 0 & NumKong \\
 \bottomrule
 \end{tabularx}
 \end{table}

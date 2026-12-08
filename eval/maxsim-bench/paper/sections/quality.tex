@@ -64,7 +64,7 @@ NumKong's cosine of the received vectors and PyLate's zero padding are design ch
 \subsection{Model margins and quality}
 \label{sec:margins}
 
-The int4 rule passed the pre-registered non-inferiority test for ColBERTv2 and failed it for answerai-colbert-small (Table~\ref{tab:quality}).
+The int4 rule passed the non-inferiority test fixed before the held-out runs for ColBERTv2 and failed it for answerai-colbert-small (Table~\ref{tab:quality}).
 Before the freeze we fixed four primary comparisons (both models on both datasets, $k = 100$), a margin of $\delta = 0.01$ absolute nDCG@10, and the decision rule.
 The test compares the nDCG@10 of our kernel's own recorded scores with that of float32 scores, which score the float32 vectors in float64 without clamp.
 ``No material loss'' holds for a set only if two conditions hold.

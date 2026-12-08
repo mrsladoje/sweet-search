@@ -27,7 +27,7 @@ The \emph{freeze} gates the claims: code, library configurations, repetition cou
 The checks found invalid scores from NumKong on Intel CPUs with AMX (issue~\#406), a padding clamp in maxsim-cpu's AArch64 build (issue~\#5) and a known x86 defect of maxsim-cpu (issue~\#1).
 On answerai-colbert-small, the int4 rule lost \nm{r.q.intel.scifact.answersmall.relabs}\% of the nDCG@10 on SciFact and \nm{r.q.intel.nfcorpus.answersmall.relabs}\% on NFCorpus (relative losses).
 NumKong reached only \nm{nkshare.answersmall.min}--\nm{nkshare.answersmall.max}\% of the exact score of its own rule there, while on ColBERTv2 both stayed within \nm{cv2.maxloss}\%.
-A pre-registered test at $k = 100$ found the int4 rule non-inferior to float32 for ColBERTv2 on both datasets.
+A test fixed before the held-out runs, at $k = 100$, found the int4 rule non-inferior to float32 for ColBERTv2 on both datasets.
 With warm calls, our int4 kernel was \nm{r.best.warm.agent.min}--\nm{r.best.warm.agent.max}$\times$ faster than the fastest exact float32 library on captured coding-agent calls on all five CPUs.
 It was also faster on fresh BEIR calls on four of them, while PyTorch was faster on Intel.
 Other libraries were faster with one thread, after a short busy gap, with many callers in one process, and in bands of call shapes (Section~\ref{sec:others}).

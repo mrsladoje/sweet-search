@@ -96,6 +96,8 @@ For the BEIR sets every configuration stores all its scores, so each implementat
 
 \paragraph{Freeze and data labels.}
 Before any held-out run we froze in one file the code, every adapter, the shortlists, the analysis scripts, the dataset definitions, the contracts, $R$, the quality margin, the four primary quality tests and the parallel-caller rates (Appendix~\ref{app:machines}).
+The freeze file was committed on 16 October 2026 at 07:39 CEST (\texttt{a7d0ca48}), before the first held-out run started (EPYC, 07:41); the replica-naming fix and the re-written freeze file followed at 07:43 (item~\ref{dev:commits} of Appendix~\ref{app:deviations}).
+These times come from our own commit and run logs and have no external timestamp, so we call the protocol hash-frozen, not pre-registered.
 We read held-out results only as aggregates: no per-query or per-call held-out row was printed or inspected, and nothing was tuned after a held-out result was seen.
 The tables come from analysis code written after the freeze, and Appendix~\ref{app:deviations} lists each difference from the frozen scripts.
 Three labels mark the status of each result.
