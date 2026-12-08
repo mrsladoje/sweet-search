@@ -1,12 +1,15 @@
-\section{Conclusion}
+\section{Conclusion and availability}
 \label{sec:conclusion}
 
-Libraries that compute MaxSim do not compute one function, so a benchmark must check each implementation against its own contract before it times it.
-With such checks, \benchname found two new defects and confirmed a known one in public libraries.
-It also separated the effect of a contract from the effect of an approximation.
-On unit-length float vectors, the normalizing contracts differ only by the epsilon and the clamp; quantized tokens add a difference in normalization.
-On five CPUs, the int4 kernel of sweet-search was faster than the exact float32 rivals on warm agent and code-search calls.
-It was not faster with one thread, after a busy gap, with many callers in one process, or on some large calls.
-In the search path of sweet-search, the kernel took a median of \nm{pipe.maxsim.med}\% of an agent search call, so its speed changed little there.
-Its int4 rule kept the quality of ColBERTv2 and lost quality with answerai-colbert-small, a model whose candidates score close together.
-We release the harness, the replay format, the references and every raw result, so that others can add implementations, models and CPUs.
+Libraries that compute MaxSim compute different functions, so \benchname checks each implementation against a float64 reference of its own contract before it times it.
+These checks found two new defects in public libraries and confirmed a known one.
+Choices that are almost harmless on ColBERTv2, where the int4 rule passed a pre-registered non-inferiority test, cost answerai-colbert-small up to \nm{r.q.intel.nfcorpus.answersmall.relabs}\% of its nDCG@10 (relative) under the int4 rule and about half of its exact score under NumKong.
+With warm calls, our int4 kernel was \nm{r.best.warm.agent.min}--\nm{r.best.warm.agent.max}$\times$ faster than the fastest exact library with float32 inputs decoded from the same int4 data on captured coding-agent calls on five CPUs, and faster on fresh BEIR calls on four (PyTorch was faster on Intel).
+Late-interaction kernels should therefore be benchmarked against a reference of each scoring contract and on more than one model, because a latency number alone compares different functions and ColBERTv2 alone hides the losses.
+
+\paragraph{Availability.}
+The benchmark, the kernel and the analysis are in the public repository of sweet-search~\cite{sweetsearch_repo}, folder \texttt{eval/maxsim-bench}.
+The frozen code is commit \texttt{b0469b52} with the two later freeze commits of Appendix~\ref{app:machines}, and the paper and its analysis are at \TODO{final paper commit}.
+The release on Zenodo (\url{https://doi.org/10.5281/zenodo.24983320}) holds every raw result file (each timed repetition of each call, BEIR scores, memory and parallel-caller records) and the completeness logs; the replay sets whose licences allow it (Appendix~\ref{app:data}) follow as a later version of the same record.
+Others can add implementations, models and CPUs (Appendix~\ref{app:replay}).
+The benchmark harness, the library adapters and the analysis scripts were written with the help of AI coding assistants (Acknowledgments); the authors reviewed them, and the float64 references and the hand-made byte-level cases of Section~\ref{sec:contracts} check them.

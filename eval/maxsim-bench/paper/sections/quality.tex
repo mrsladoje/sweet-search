@@ -1,0 +1,148 @@
+\section{Correctness and ranking quality}
+\label{sec:quality}
+
+\subsection{Defects}
+\label{sec:defects}
+
+Reference checks found two new defects in public libraries and confirmed a known one (Table~\ref{tab:defects}).
+Apart from these, every exact configuration with float32 inputs stayed within \nm{err.exact.f32.max.sci} of its own reference on every call (Table~\ref{tab:correctness}).
+We reported the two new defects upstream in October 2026: the NumKong maintainer acknowledged the AMX defect, and a fix by another contributor~\cite{numkong_pr409} was merged on 18 October 2026, after our freeze; the maxsim-cpu report is still open. Our measurements use the frozen NumKong \nm{ver.numkong} and do not show that the defect persists in later builds; we did not check which package release first contains the fix.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{Two new defects and one known defect.} Defects that the reference checks found, with the trigger, the effect on scores and the upstream issue in its own words. The NaN shares are over the replayed Intel calls of NumKong's float16 configurations.}
+\label{tab:defects}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.15\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.28\linewidth}}
+\toprule
+library, build & trigger & effect & upstream issue \\
+\midrule
+NumKong \nm{ver.numkong}, AMX path (Intel) & 49 to 63 modulo 64 document token vectors in one kernel call, and every cosine of a query token negative & a padding column of the last tile wins: NaN, 0, 1 or very large values; NaN on \nm{nan.intel.numkong_native_f16.ho-warm.agent-ho}\% of Agent, \nm{nan.intel.numkong_native_f16.ho-warm.gcsn-ho}\% of CodeSearchNet and \nm{nan.intel.numkong_native_f16.ho-warm.beir}\% of BEIR calls & new; \#406, ``Bug: AMX MaxSim (sapphireamx) returns NaN / garbage when the document count mod 64 is 49--63 and every query--document cosine is negative''~\cite{numkong_issue406}; acknowledged; fix \#409 merged 2026-10-18, after the freeze \\
+\addlinespace
+maxsim-cpu \nm{ver.maxsimcpu}, AArch64 build & documents of different lengths in one call of the list interface, and a query token whose best cosine is negative & zero padding acts as a $\max(0,\cdot)$ clamp that depends on the other documents of the call; error up to \nm{err.maxsimcpu.m3max.max.sci} on the M3 Max & new; \#5, ``maxsim\_scores\_variable: zero padding clamps negative token maxima to 0 (non-libxsmm build, e.g. macOS arm64)''~\cite{maxsimcpu_issue5}; open \\
+\addlinespace
+maxsim-cpu \nm{ver.maxsimcpu}, x86 wheel & a query of more than 32 tokens and a document of 64 or more tokens (our reproducer) & wrong scores, up to the float32 maximum and infinity & known; \#1, ``random results with query tokens length $>$ 45''~\cite{maxsimcpu_issue1}, reported by another user in 2025 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{NumKong on AMX (issue \#406).}
+On CPUs with AMX, NumKong's packed MaxSim kernel scans all 16 columns of a partially filled last tile, so a padding column can win when every cosine of a query token is negative.
+The padding fixture, which combines a negative best match with documents of 64 to 256 tokens, found the defect on the Intel machine.
+A standalone script reproduced it on a second machine of the same type.
+The defect also occurred on the replayed data, where NumKong's float32 configurations returned NaN on up to \nm{nan.intel.numkong_native_f32.ho-warm.sweep}\% of sweep calls as well; no configuration returned NaN on the CPUs without AMX.
+Its other wrong values (0, 1, very large) are not NaN and can hide inside NumKong's approximation error, so the Intel NumKong rows include an unknown number of further defective calls, which we did not count.
+Across runs, NumKong's Python configurations on Intel also returned different, sometimes very large scores for the same call, while every other configuration on every CPU returned bit-identical scores in all its runs.
+Their timings stand as measured and carry the mark $\ast$ in the speed tables.
+Their error and quality numbers do not describe NumKong's intended behaviour, so we take NumKong's quality from the AMD run.
+
+\paragraph{maxsim-cpu on AArch64 (issue \#5).}
+The list interface pads shorter documents with zero vectors inside a call, and a zero vector scores 0.
+So for a query token whose best cosine is negative, the padded documents get 0 instead.
+The padding fixture catches this on AArch64.
+Its top document still agreed with the contract-S reference on every call, because S applies the same clamp on purpose.
+We count it as a defect, not as a contract, because the same call gives different scores on the x86 and AArch64 builds and depends on the other documents in the call.
+
+\paragraph{maxsim-cpu on x86 (issue \#1).}
+For queries with more than 32 tokens, once a document has 64 or more tokens, the x86 wheel returned wrong scores.
+Another user had reported this behaviour in 2025; our reference check found it independently, and we reproduced it on a second x86 CPU.
+Its sums over 32-token query chunks are exact, so the benchmark calls it that way on x86.
+A limit of 32 tokens lies above the 90th percentile of Agent and CodeSearchNet queries (Table~\ref{tab:workload}).
+
+\subsection{Contract effects}
+\label{sec:contract-effects}
+
+On int4 tokens, contracts S and C pick a different top document on \nm{ce.beir.S-vs-C.differ}\% of BEIR calls, about one call in five (Table~\ref{tab:contract-effects}).
+The clamp and the epsilon placement are negligible by comparison.
+On Agent and CodeSearchNet calls, the two contracts keep the same top document on \nm{ce.agent-ho.S-vs-C.top1}\% and \nm{ce.gcsn-ho.S-vs-C.top1}\% of calls.
+The clamp changes the top document on at most \nm{ce.clamp.change.max}\% of calls of any set, and the epsilon placement changes no score by more than \nm{ce.epsilon.maxabs.sci}.
+So almost all of the S--C difference comes from normalization: C divides by the decoded length and S does not (Section~\ref{sec:contracts}).
+The two rules diverge most on BEIR calls.
+The input casts of the libraries are a smaller effect: rounding the inputs to bfloat16 changes scores by up to \nm{ce.bf16.maxabs.sci}.
+NumKong's cosine of the received vectors and PyLate's zero padding are design choices, not defects, and these numbers measure them reference against reference.
+
+\subsection{Model margins and quality}
+\label{sec:margins}
+
+The int4 rule passed the pre-registered non-inferiority test for ColBERTv2 and failed it for answerai-colbert-small (Table~\ref{tab:quality}).
+Before the freeze we fixed four primary comparisons (both models on both datasets, $k = 100$), a margin of $\delta = 0.01$ absolute nDCG@10, and the decision rule.
+The test compares the nDCG@10 of our kernel's own recorded scores with that of float32 scores, which score the float32 vectors in float64 without clamp.
+``No material loss'' holds for a set only if two conditions hold.
+The lower bound of the paired-bootstrap 95\% interval of the difference (our kernel minus float32) must lie above $-\delta$, and the Holm-adjusted one-sided $p$ for a loss of at least $\delta$ must lie below 0.05. With $B = 10{,}000$ bootstrap means $m_b$ of the difference and its observed mean $\bar d$, the $p$-value shifts the bootstrap distribution to the null: $p = (1 + \#\{b : m_b - \bar d \ge \bar d + \delta\})/(B + 1)$.
+The interval condition acts at a one-sided level of 0.025 per set and the Holm condition at a family level of 0.05, so neither a wide interval nor a single small $p$ decides alone.
+With 10,000 resamples and the Holm factor 4, the smallest possible $p$ is \nm{q.intel.scifact.colbertv2.p}.
+The margin is \nm{delta.share.scifact}\% of the SciFact and \nm{delta.share.nfcorpus}\% of the NFCorpus baseline for ColBERTv2, and it was set by the authors, not derived from an application.
+The verdicts do not depend on its exact value: ColBERTv2 passes the interval condition for any $\delta$ above \nm{q.intel.nfcorpus.colbertv2.lo.abs}, and answerai-colbert-small fails it for any $\delta$ below \nm{q.intel.scifact.answersmall.lo.abs}.
+The test gave the same values on all five CPUs, because the kernel's rankings are almost the same on all of them (Appendix~\ref{app:tables}), so the CPUs are not independent replications.
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{The int4 rule passes on ColBERTv2 and fails on answerai-colbert-small.} nDCG@10 at $k = 100$ on the fresh BEIR sets. BM25: candidate order. F: float32 vectors in float64, no clamp. K: our kernel (contract S on int4). Primary test: K $-$ F, its relative value, the lower 95\% bound (paired bootstrap over queries, 10,000 resamples, seed 42), the Holm-adjusted one-sided $p$ (\nm{q.intel.scifact.colbertv2.p} is the smallest value possible) and the verdict at $\delta = 0.01$ (\cmark: no material loss; red: a loss). C-b\ph: contract C on the same int4 data. NumKong: AMD run, float32 inputs.}
+\label{tab:quality}
+\begin{tabular}{llrrrrrrrcrr}
+\toprule
+& & & & & \multicolumn{5}{c}{primary test} & & \\
+\cmidrule(lr){6-10}
+dataset & model & BM25 & F & K & K $-$ F & relative & lower bound & Holm $p$ & verdict & C-b\ph & NumKong \\
+\midrule
+\inputtable{tables/quality.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+For answerai-colbert-small, the difference to float32 is $\nm{q.intel.scifact.answersmall.diff}$ on SciFact and $\nm{q.intel.nfcorpus.answersmall.diff}$ on NFCorpus, losses of \nm{r.q.intel.scifact.answersmall.relabs}\% and \nm{r.q.intel.nfcorpus.answersmall.relabs}\%.
+On NFCorpus this reranking is worse than the BM25 order itself (\nm{nd3.nfcorpus.answersmall.K} against \nm{nd3.nfcorpus.answersmall.bm25}).
+For ColBERTv2, the difference to float32 is $\nm{q.intel.scifact.colbertv2.diff}$ and $\nm{q.intel.nfcorpus.colbertv2.diff}$.
+This result also holds for documents encoded at 300 instead of 180 tokens, which raises ColBERTv2's absolute values to near the published ones~\cite{santhanam2022colbertv2} (Appendix~\ref{app:doclen}).
+
+\paragraph{Where the loss comes from\ph.}
+The clamp changes no nDCG@10 value, and the kernel's floating-point arithmetic changes none at four decimals.
+Our kernel's nDCG@10 equals that of the float64 reference of contract S on the decoded int4 data in every cell, on every CPU and $k$.
+The loss therefore enters with int4 storage under contract S, which keeps the length of each decoded token.
+That length error is similar for both models.
+On SciFact, the middle 80\% of decoded tokens lie between \nm{int4diag.scifact.colbertv2.lenp10} and \nm{int4diag.scifact.colbertv2.lenp90} for ColBERTv2 and between \nm{int4diag.scifact.answersmall.lenp10} and \nm{int4diag.scifact.answersmall.lenp90} for answerai-colbert-small.
+The direction error of a decoded token (median cosine \nm{int4diag.scifact.colbertv2.cos} with the stored vector) affects contracts S and C alike, while the length error affects only S.
+The models differ in their score margins.
+For answerai-colbert-small, the median gap between the first and the tenth candidate score is \nm{r.margin.nfcorpus.answersmall}\% (NFCorpus) and \nm{r.margin.scifact.answersmall}\% (SciFact) of the first score.
+For ColBERTv2 it is \nm{r.margin.scifact.colbertv2}\% and \nm{r.margin.nfcorpus.colbertv2}\%.
+A length error of this size can thus reorder answerai-colbert-small's candidates much more often than ColBERTv2's.
+This explanation is consistent with the data but not tested directly, and the first-to-tenth gap is a coarse measure.
+Contract C on the same int4 data removes the length error and most of the loss.
+It gives \nm{nd3.scifact.answersmall.Cb} on SciFact and \nm{nd3.nfcorpus.answersmall.Cb} on NFCorpus, against float32 values of \nm{nd3.scifact.answersmall.F} and \nm{nd3.nfcorpus.answersmall.F}.
+It still fails the margin on both sets, with differences to float32 of $\nm{ph.scifact.answersmall.Cb.diff}$ [$\nm{ph.scifact.answersmall.Cb.lo}$, $\nm{ph.scifact.answersmall.Cb.hi}$] and $\nm{ph.nfcorpus.answersmall.Cb.diff}$ [$\nm{ph.nfcorpus.answersmall.Cb.lo}$, $\nm{ph.nfcorpus.answersmall.Cb.hi}$], losses of \nm{rel.Cb.scifact.answersmall}\% and \nm{rel.Cb.nfcorpus.answersmall}\%.
+We found the loss on the fresh held-out data, so any changed scoring rule needs new data for its own test.
+
+\paragraph{NumKong's quality.}
+On answerai-colbert-small, NumKong reached about half of the exact score of its own contract, so its approximation, not its contract, causes the loss.
+Its own scores reached \nm{nd3.scifact.answersmall.NK} on SciFact and \nm{nd3.nfcorpus.answersmall.NK} on NFCorpus, below the BM25 order on both sets.
+The exact value of its own contract on the same inputs is \nm{nd3.scifact.answersmall.Ca} and \nm{nd3.nfcorpus.answersmall.Ca}, so NumKong reached \nm{nkshare.scifact.answersmall}\% and \nm{nkshare.nfcorpus.answersmall}\% of it.
+With ColBERTv2 the loss was at most \nm{rel.NK.scifact.colbertv2}\% (\nm{nd3.scifact.colbertv2.NK} against \nm{nd3.scifact.colbertv2.Ca} on SciFact).
+On BEIR calls its top document agreed with the reference of its own contract and inputs on only \nm{nk.top1own.beir.min}--\nm{nk.top1own.beir.max}\% of calls, against \nm{nk.top1own.agent-ho.min}--\nm{nk.top1own.agent-ho.max}\% on Agent calls.
+Against contract S the shares were \nm{nk.top1S.beir.min}--\nm{nk.top1S.beir.max}\% and \nm{nk.top1S.agent-ho.max}\%, and its bfloat16 path on Intel, which uses AMX and returned no NaN, reached \nm{nk.top1S.intel.bf16.beir}\% on BEIR calls.
+A synthetic check\ph{} shows that its order collapses as candidate scores move closer (Figure~\ref{fig:quality}b).
+Our Rust loop and NumKong's own Python interface returned identical scores, so the adapter is not the cause.
+A sweep over \nm{nkgap.levels} levels of spread (40 queries of 32 tokens against 100 candidates of 160 tokens per point, float32 inputs) shows the transition.
+The median rank correlation stayed at or below \nm{nkgap.low.rho.max} for gaps below \nm{nkgap.low.threshold}\% and reached \nm{nkgap.random.rho.min}--\nm{nkgap.random.rho.max} for random vectors, at a gap of about \nm{nkgap.random.gap}\%, at both dimensions 96 and 128.
+The two models' margins lie on either side of that curve: answerai-colbert-small's on its steep part, ColBERTv2's far to its right.
+
+\paragraph{Quality per latency budget.}
+A faster scorer can rerank more candidates in the same time, but our kernel reached a larger $k$ than every exact library only on AMD, and only at the lower of two budgets (Figure~\ref{fig:budget}, Table~\ref{tab:budget}).
+The budget is the per-request p95 of the timed scoring call over all timed repetitions of the BEIR calls, not a service-request distribution.
+It covers only the scoring call, because the libraries decode and cast outside their timer.
+At a p95 of 0.25\,ms, our kernel reached a larger $k$ than every exact library on AMD; at 0.5\,ms the best exact library there reached the same $k$.
+On Intel, PyTorch reached a larger $k$ at both budgets, and on Graviton4, the M3 Max and the EPYC the best exact library reached the same or a larger $k$.
+For answerai-colbert-small, a constructed estimate for float32 storage lies above every int4 configuration at the same budget on every CPU, because of the loss above.
+This estimate pairs the float32 quality with the time of the fastest exact float32 library, so no single run produced its points.
+It assumes that a library's time does not depend on the vector values and that its nDCG@10 would equal the float32 value.
+A check on the M3 Max\ph{} supports both assumptions: NumPy and PyTorch gave nDCG@10 equal to the float32 value on the original float32 vectors, and their p95 there was \nm{f32d.ratio.min}--\nm{f32d.ratio.max}$\times$ their p95 on the decoded vectors.
+For ColBERTv2, more candidates do not always help: on SciFact, nDCG@10 is highest at $k = \nm{bestk.scifact.colbertv2}$.
+NumKong reached $k = \nm{budget.nk.cloud.k025}$ within 0.25\,ms on the three cloud CPUs.
+On Intel, its bfloat16 path, which uses AMX, gave better quality than our kernel with answerai-colbert-small at a lower p95.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/budget.pdf}
+\caption{\textbf{A faster scorer rarely buys a larger $k$.} nDCG@10 against the per-request p95 of the timed scoring call on the fresh BEIR sets, one point per $k \in \{10, 25, 50, 100, 200\}$, for all frozen configurations except int4-self. Dashed: float32 storage, constructed from F quality and the time of the fastest frozen exact float32 library. Dotted: the BM25 order. Read across a row: at equal p95, a higher point ranks better.}
+\label{fig:budget}
+\end{figure}

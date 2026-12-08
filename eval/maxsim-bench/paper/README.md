@@ -11,7 +11,7 @@ the files directly in `eval/maxsim-bench/`).
 | `main.tex`, `sections/*.tex` | the paper |
 | `numbers.tex` | every number in the prose, as `\defnum{key}{value}`; generated |
 | `tables/*.tex` | table bodies; generated |
-| `figures/*.pdf` | figures; generated |
+| `figures/*.pdf` | figures; generated (`analysis/figures.py`, in the shared style `eval/paper-style/paperstyle.py` of both papers) |
 | `refs.bib`, `refs-own.bib` | references (checked against primary sources) |
 | `analysis/*.py` | post-freeze analysis code |
 | `analysis/tables/*.json`, `*.md` | aggregate results (no per-call held-out rows) |
@@ -54,6 +54,7 @@ venv/bin/python -I paper/analysis/quality_extra.py
 venv/bin/python -I paper/analysis/budget.py
 venv/bin/python -I paper/analysis/workload.py
 venv/bin/python -I paper/analysis/machines.py
+venv/bin/python -I paper/analysis/facts.py            # versions, dataset and set sizes, split, fixtures, noise rule (after machines.py)
 venv/bin/python -I paper/analysis/nan_scan.py            # NaN scores per arm (NumKong on Intel)
 venv/bin/python -I paper/analysis/rival_scores_check.py  # rival scores identical across runs?
 venv/bin/python -I paper/analysis/numkong_check.py      # synthetic NumKong check (no benchmark data)
@@ -66,9 +67,10 @@ venv/bin/python -I paper/analysis/post_checks.py        # int4 at 300 tokens, pa
 venv/bin/python -I paper/analysis/conc2.py              # parallel-caller rerun (pools the M3 Max recheck passes)
 # LaTeX numbers and tables, then figures (matplotlib in a separate venv)
 venv/bin/python -I paper/analysis/mktex.py
-<plot-venv>/bin/python -I paper/analysis/figures.py
+<plot-venv>/bin/python -I paper/analysis/figures.py   # needs mktex.py first (Figure 1 reads tables/fig_quality.json)
 # PDF (arXiv: pdflatex; locally tectonic or latexmk)
 cd paper && latexmk -pdf main.tex        # or: tectonic -X compile main.tex
+# Word version for MDPI Algorithms (after the PDF): paper/word/build.sh  (paper/word/README.md)
 ```
 
 ## Two fixes to frozen scripts, applied in the analysis only

@@ -5,7 +5,7 @@
 #   paper/tables/*.tex          the bodies of the paper's tables
 #   paper/analysis/RESULTS-paper.md   every number with its key, value, source file and the command
 # A platform without results yet (the EPYC box) gets \TODO{epyc} cells.
-import json, os, statistics, sys
+import json, math, os, re, statistics, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -16,6 +16,19 @@ PLAT = ['intel', 'amd', 'arm', 'm3max', 'epyc']
 PN = {'intel': 'Xeon 6 (Granite Rapids)', 'amd': 'EPYC 9R45 (Zen 5)', 'arm': 'Graviton4', 'm3max': 'Apple M3 Max', 'epyc': 'EPYC 7003 (Zen 3)'}
 LIBN = {'numpy': 'NumPy', 'numpy+blis': 'NumPy (BLIS)', 'torch': 'PyTorch', 'maxsim_cpu': 'maxsim-cpu', 'nextplaid': 'NextPlaid', 'numkong': 'NumKong'}
 PS = {'intel': 'Intel', 'amd': 'AMD', 'arm': 'Graviton4', 'm3max': 'M3 Max', 'epyc': 'EPYC'}
+# reader-facing set names in the tables (rewrite of 2026-11-30); \pe marks a previously examined set
+SETN = {'agent-ho': 'Agent\\pe', 'gcsn-ho': 'CodeSearchNet\\pe', 'beir': 'BEIR', 'beir (20 sets)': 'BEIR (20 sets)',
+        'sweep-ho (84 cells)': 'Size sweep\\pe{} (84 cells)', 'agent': 'Agent\\pe', 'gcsn': 'CodeSearchNet\\pe'}
+MODN = {'colbertv2': 'ColBERTv2', 'answersmall': 'answerai-colbert-small'}
+DSN = {'scifact': 'SciFact', 'nfcorpus': 'NFCorpus'}
+
+
+def where_txt(w):
+    """A set or sweep-cell code of the losses table as reader-facing text."""
+    m = re.match(r'beir-(scifact|nfcorpus)-(colbertv2|answersmall)-k(\d+)$', w)
+    if m:
+        return f"{DSN[m.group(1)]}, {'ColBERTv2' if m.group(2) == 'colbertv2' else 'answerai-small'}, $k={m.group(3)}$"
+    return {'agent-ho': 'Agent', 'gcsn-ho': 'CodeSearchNet', 'beir': 'BEIR'}.get(w, w)
 NUM = []   # (key, value, source, note)
 CMD = {
     'speed.json': 'venv/bin/python -I paper/analysis/load.py intel amd arm m3max epyc {intel,amd,arm}-replica && venv/bin/python -I paper/analysis/tables.py',
@@ -33,6 +46,7 @@ CMD = {
     'machines.json': 'venv/bin/python -I paper/analysis/machines.py',
     'quality_primary.json': 'venv/bin/python -I quality.py FREEZE.json --prep PREP --results <platform BEIR folder> --out <dir>/<platform> --kernel ours; then paper/analysis/quality_collect.py',
     'counts.json': 'check_complete.py / paper/analysis/local_complete.py (logs in paper/analysis/logs/)',
+    'facts.json': 'venv/bin/python -I paper/analysis/facts.py   (after machines.py; versions, dataset and set sizes, split, fixtures, noise rule, local grid)',
 }
 
 
@@ -80,7 +94,7 @@ def todo(p):
 SPEED = load('speed.json')
 LIBCOLS = [('numpy', 'f32', 'NumPy'), ('torch', 'f32', 'PyTorch'), ('torch', 'bf16', 'PyTorch bf16'), ('maxsim_cpu', 'f32', 'maxsim-cpu'),
            ('nextplaid', 'f32', 'NextPlaid'), ('numkong', '*', 'NumKong$^\\dagger$')]
-WL = [('agent-ho', 'agent'), ('gcsn-ho', 'GCSN'), ('beir', 'BEIR')]
+WL = [('agent-ho', SETN['agent-ho']), ('gcsn-ho', SETN['gcsn-ho']), ('beir', 'BEIR')]
 
 
 def pick(rows, lib, it):
@@ -259,8 +273,10 @@ def main():
                 libs = collections.Counter(x['label'].replace('(approx.)', '').replace('  ', ' ').strip() for x in v)
                 w = min(v, key=lambda x: x['ratio'])
                 where = w['where'] if mode != 'warm sweep' else w['where']
-                L.append(f"{PS[p] if first else ''} & {mode} & {'NumKong' if kind == 'NumKong' else 'exact'} & {len(v)} ({sum(x['significant'] for x in v)}) & "
-                         f"{', '.join(sorted(set(k.split(',')[0] for k in libs)))} & {w['ratio']:.2f} ({where.replace('_', '-')}) \\\\")
+                modename = {'warm': 'warm', 'warm BEIR set': 'warm, BEIR set', 'warm sweep': 'warm, sweep cell',
+                            'pool-parked': '5\\,ms busy gap', 'one thread': 'one thread'}[mode]
+                L.append(f"{PS[p] if first else ''} & {modename} & {'NumKong' if kind == 'NumKong' else 'exact'} & {len(v)} ({sum(x['significant'] for x in v)}) & "
+                         f"{', '.join(sorted(set(k.split(',')[0] for k in libs)))} & {w['ratio']:.2f} ({where_txt(where).replace('_', '-')}) \\\\")
                 first = False
         L.append(r'\addlinespace')
     open(os.path.join(TEX, 'losses.tex'), 'w').write('\n'.join(L) + '\n')
@@ -270,7 +286,7 @@ def main():
         for w_ in ('agent-ho', 'gcsn-ho', 'beir'):
             for r in ws.get(w_, []):
                 if 'total_ratio' in r and r.get('lib') not in ('node-production', 'node-legacy') and (r['total_ratio'] < 1) != (r['ratio'] < 1):
-                    flips.append(f"{PS[p_]} {w_.replace('-ho', '')} {r['label'].replace(' (approx.)', '')} ({r['ratio']:.2f} geometric, {r['total_ratio']:.2f} total)")
+                    flips.append(f"{PS[p_]} {where_txt(w_)} {r['label'].replace(' (approx.)', '')} ({r['ratio']:.2f} geometric, {r['total_ratio']:.2f} total)")
     put('totalflip.n', str(len(flips)), 'speed.json', 'warm rows whose total-time ratio lies on the other side of 1 than the geometric mean')
     put('totalflip.list', '; '.join(flips) if flips else 'none', 'speed.json')
     rows_all = [r for p_, ws in SPEED.get('warm', {}).items() for w_ in ('agent-ho', 'gcsn-ho', 'beir') for r in ws.get(w_, []) if 'spread_frozen' in r and r.get('spread_frozen')]
@@ -314,7 +330,7 @@ def main():
             for w in ('agent-ho', 'gcsn-ho'):
                 d = rep[p][w]
                 xs = [abs(r['rel_diff']) * 100 for r in d['rows']]
-                R.append(f"{PS[p]} & {w} & {len(xs)} & {statistics.median(xs):.1f} & {max(xs):.1f} & {(d['ours_geomean_replica_over_shard'] - 1) * 100:+.1f} \\\\")
+                R.append(f"{PS[p] if w == 'agent-ho' else ''} & {SETN[w]} & {len(xs)} & {statistics.median(xs):.1f} & {max(xs):.1f} & {(d['ours_geomean_replica_over_shard'] - 1) * 100:+.1f} \\\\")
         open(os.path.join(TEX, 'replica.tex'), 'w').write('\n'.join(R) + '\n')
 
     # robustness of the warm agent and BEIR ratios: per-repository range, leave-one-repository-out range,
@@ -324,7 +340,7 @@ def main():
         if p not in SPEED.get('warm', {}):
             rows.append(f'{PS[p]} & \\multicolumn{{6}}{{l}}{{{todo("epyc")}}} \\\\'); continue
         first = True
-        for w, wl in (('agent-ho', 'agent'), ('gcsn-ho', 'GCSN'), ('beir', 'BEIR')):
+        for w, wl in WL:
             for r in SPEED['warm'][p][w]:
                 if 'ratio' not in r or r.get('lib') in ('node-production', 'node-legacy', 'numkong') or r.get('itype') not in ('f32',):
                     continue
@@ -455,7 +471,7 @@ def main():
         # the kernel's nDCG@10 is the same on every CPU, so the five per-CPU results are one column
         if len(set(cells_)) != 1:
             sys.exit(f'primary test differs between CPUs for {ds} {mk}: {cells_}')
-        mname = 'ColBERTv2' if mk == 'colbertv2' else 'AnswerAI-small'
+        mname = MODN[mk]
         rows.append(f"{'SciFact' if ds == 'scifact' else 'NFCorpus'} & {mname} & {base['n']} & {base['mean_b']:.4f} & {base['mean_a']:.4f} & {base['mean_diff']:+.4f} "
                     f"& {base['rel_diff'] * 100:+.2f}\\% & " + cells_[0] + r' \\')
     open(os.path.join(TEX, 'primary.tex'), 'w').write('\n'.join(rows) + '\n')
@@ -476,7 +492,7 @@ def main():
             for k_, v in vals.items():
                 if v is not None:
                     put(f'{key}.{k_}', f'{v:.4f}', 'quality_primary.json / quality_extra.json')
-            rows.append(f"{'SciFact' if ds == 'scifact' else 'NFCorpus'} & {'ColBERTv2' if mk == 'colbertv2' else 'AnswerAI-small'} & " +
+            rows.append(f"{'SciFact' if ds == 'scifact' else 'NFCorpus'} & {MODN[mk]} & " +
                         ' & '.join(f'{vals[k_]:.4f}' for k_ in ('bm25', 'F', 'Fc', 'Qc', 'K', 'Cb', 'Ca')) + f" & {vals['NK']:.4f} \\\\")
     open(os.path.join(TEX, 'effects.tex'), 'w').write('\n'.join(rows) + '\n')
     # cross-platform kernel agreement
@@ -548,7 +564,7 @@ def main():
     rows = []
     for g, d in CE.items():
         for name, e in d['effects'].items():
-            rows.append(f"{g.replace('beir (20 sets)', 'BEIR (20 sets)')} & {name} & {e['calls_with_2plus']} & {e['max_abs']:.1e} & {e['top1_agree'] * 100:.2f}\\% & {e['top10_overlap'] * 100:.2f}\\% \\\\")
+            rows.append(f"{SETN[g]} & {name.replace('rival', 'library')} & {e['calls_with_2plus']} & {e['max_abs']:.1e} & {e['top1_agree'] * 100:.2f}\\% & {e['top10_overlap'] * 100:.2f}\\% \\\\")
             put(f"ce.{g.split(' ')[0]}.{name.split(' (')[0].replace(' ', '-')}.top1", f"{e['top1_agree'] * 100:.2f}", 'contract_effects.json', name)
             put(f"ce.{g.split(' ')[0]}.{name.split(' (')[0].replace(' ', '-')}.maxabs", f"{e['max_abs']:.1e}", 'contract_effects.json', name)
         rows.append(r'\addlinespace')
@@ -568,8 +584,8 @@ def main():
                     pass
                 if 'ratio' not in r:
                     continue
-                lab = r['label'].replace('(approx.)', '').replace('_', '-')
-                rows.append(f"{PS[p] if first else ''} & {w} & {lab} & {r.get('contract', '')}{'+c' if r.get('clamp') else ''} & {r.get('err', 0):.1e} & "
+                lab = r['label'].replace('(approx.)', '').replace('_', '-').replace('sweet, production path (Node)', 'sweet-search, product path (Node.js)').replace('previous production path', 'previous product path')
+                rows.append(f"{PS[p] if first else ''} & {SETN[w]} & {lab} & {r.get('contract', '')}{'+c' if r.get('clamp') else ''} & {r.get('err', 0):.1e} & "
                             f"{r.get('err_input', 0):.1e} & {r.get('top1_S', 0) * 100:.1f}\\% \\\\")
                 first = False
         rows.append(r'\addlinespace')
@@ -577,7 +593,7 @@ def main():
 
     # ------------------------------------------------------------------ memory
     MEM = load('memory.json')
-    ARMS = [('ours', 'sweet kernel'), ('node:production', 'production path'), ('numpy_packed', 'NumPy f32'), ('torch_pad_bmm', 'PyTorch f32 (padded)'),
+    ARMS = [('ours', 'sweet-maxsim'), ('node:production', 'sweet-search product path'), ('numpy_packed', 'NumPy f32'), ('torch_pad_bmm', 'PyTorch f32 (padded)'),
             ('torch_pad_bmm_bf16', 'PyTorch bf16 (padded)'), ('maxsim_cpu_variable', 'maxsim-cpu f32'), ('nextplaid', 'NextPlaid f32'),
             ('numkong_native_bf16', 'NumKong bf16'), ('numkong_native_f32', 'NumKong f32'), ('numpy_packed_int4', 'NumPy int4-self')]
     rows = []
@@ -659,7 +675,7 @@ def main():
                 put(f'{kp}.{p}.{fam}.open.exact', f'{exa[0]:.2f}', texname, exa[1])
                 cs += [f'{top:.0f}', f"{op['ours']['p99_ms']:.2f}{ov_o}", ('\\loss{' if exa[0] < op['ours']['p99_ms'] else '{') + f'{exa[0]:.2f}}}{ov_e}']
                 lab = PS[p] + ('$^\\diamond$' if rerun and p == 'm3max' else '')   # M3 Max: the recheck (post_checks.py)
-                rows.append(f"{lab if fam == 'agent' else ''} & {fam} & " + ' & '.join(cs) + r' \\')
+                rows.append(f"{lab if fam == 'agent' else ''} & {SETN[fam]} & " + ' & '.join(cs) + r' \\')
             rows.append(r'\addlinespace')
         open(os.path.join(TEX, kp + '.tex'), 'w').write('\n'.join(rows) + '\n')
         if n1:
@@ -679,6 +695,23 @@ def main():
             sp2 = [x for x in spread if not x[1].startswith('m3max')]
             if sp2:
                 put(f'{kp}.ours.spread.nom3.max', f'{max(sp2)[0] * 100:.0f}', texname, 'the same maximum without the M3 Max, %; ' + max(sp2)[1])
+        # one-caller agreement of the two executors for the kernel (rewrite of 2026-11-30: frozen runs too)
+        ag_, m3_ = [], []
+        for p in CC:
+            for fam, arms in CC[p].items():
+                o = {(r['executor'], r['callers']): r for r in arms['ours']['runs'] if r['type'] == 'closed'}
+                a_, b_ = o[('procs', 1)]['throughput'], o[('threads', 1)]['throughput']
+                if p == 'm3max':
+                    m3_.append(max(a_, b_) / min(a_, b_))
+                elif p in ('intel', 'amd', 'arm'):
+                    ag_.append(max(a_, b_) / min(a_, b_))
+        if not rerun and ag_:
+            put(f'{kp}.n1.agree.nom3.maxpct', f'{(max(ag_) - 1) * 100:.1f}', texname, 'largest procs/threads difference of the kernel at one caller, the three cloud CPUs, %')
+            put(f'{kp}.n1.agree.m3.maxratio', f'{max(m3_):.1f}', texname, 'largest procs/threads ratio of the kernel at one caller on the M3 Max')
+            put(f'{kp}.n1.agree.nom3.pairs', str(len(ag_)), texname)
+        if rerun:
+            o_, e_ = float(next(v for k_, v, _, _ in NUM if k_ == f'{kp}.epyc.gcsn.open.ours')), float(next(v for k_, v, _, _ in NUM if k_ == f'{kp}.epyc.gcsn.open.exact'))
+            put(f'{kp}.epyc.gcsn.open.diffpct', f'{abs(o_ - e_) / min(o_, e_) * 100:.1f}', texname, 'EPYC CodeSearchNet open-loop p99: |kernel - best exact| / smaller, %')
         if rerun:
             drop, agree, kl, ol = [], [], {}, 0
             for p in CC:
@@ -774,8 +807,8 @@ def main():
         first = True
         for cellk in ('scifact|colbertv2', 'nfcorpus|answersmall'):
             d = BD[p][cellk]
-            cs = []
-            for X in ('0.25', '0.5'):
+            ds, mk = cellk.split('|')
+            for X in ('0.25', '0.5'):   # one row per budget (the rewrite of 2026-11-30 fits the table to the page width)
                 row = d['budget'][X]
                 o = row.get('ours')
                 ex = [(v['k'], v['ndcg10'], a) for a, v in row.items() if v and a not in ('ours', 'f32store') and not a.startswith('numkong') and 'int4' not in a]
@@ -784,21 +817,30 @@ def main():
                 bnk = max(nkk) if nkk else None   # largest k, as in the caption (ties: better quality)
                 fmt = lambda t: '--' if not t else f'{t[0]} ({t[1]:.3f})'
                 fs = row.get('f32store')
-                cs += [fmt(None if not o else (o['k'], o['ndcg10'])), fmt(bex) + ('' if not bex else f" {tx(bex[2])}"), fmt(bnk),
-                       fmt(None if not fs else (fs['k'], fs['ndcg10']))]
+                cs = [fmt(None if not o else (o['k'], o['ndcg10'])), fmt(bex), '--' if not bex else tx(bex[2]).replace('padded ', ''), fmt(bnk),
+                      fmt(None if not fs else (fs['k'], fs['ndcg10']))]
                 put(f'budget.{p}.{cellk.replace("|", ".")}.{X}.ours', str(o['k']) if o else '--', 'budget.json')
-            ds, mk = cellk.split('|')
-            rows.append(f"{PS[p] if first else ''} & {'SciFact' if ds == 'scifact' else 'NFCorpus'}, {'ColBERTv2' if mk == 'colbertv2' else 'AA-small'} & " + ' & '.join(cs) + r' \\')
-            first = False
+                setl = f"{'SciFact' if ds == 'scifact' else 'NFCorpus'}, {'ColBERTv2' if mk == 'colbertv2' else 'answerai-small'}" if X == '0.25' else ''
+                rows.append(f"{PS[p] if first else ''} & {setl} & {X} & " + ' & '.join(cs) + r' \\')
+                first = False
         rows.append(r'\addlinespace')
     open(os.path.join(TEX, 'budget.tex'), 'w').write('\n'.join(rows) + '\n')
+    for p in BD:   # budget readings (cell x budget) where the best exact library reaches a larger k than the kernel
+        n_, big_ = 0, 0
+        for cellk in ('scifact|colbertv2', 'nfcorpus|answersmall'):
+            for X in ('0.25', '0.5'):
+                row = BD[p][cellk]['budget'][X]; o = row.get('ours')
+                ex = [v['k'] for a, v in row.items() if v and a not in ('ours', 'f32store') and not a.startswith('numkong') and 'int4' not in a]
+                n_ += 1; big_ += bool(ex and (not o or max(ex) > o['k']))
+        put(f'budget.{p}.libbigger.n', str(big_), 'budget.json', 'budget readings where the best exact library reaches a larger k than the kernel')
+        put(f'budget.{p}.readings.n', str(n_), 'budget.json')
 
     # ------------------------------------------------------------------ workload, machines, counts
     WK = load('workload.json')
     rows = []
     for n, d in WK.items():
         g = lambda dd, ks: ' / '.join(f'{dd[k]:.0f}' for k in ks)
-        rows.append(f"{n} & {d['calls']} & {g(d['query_tokens'], ('p10', 'p50', 'p90'))} & {g(d['pool'], ('p10', 'p50', 'p90', 'max'))} & "
+        rows.append(f"{SETN[n]} & {d['calls']} & {g(d['query_tokens'], ('p10', 'p50', 'p90'))} & {g(d['pool'], ('p10', 'p50', 'p90', 'max'))} & "
                     f"{g(d['doc_tokens_per_candidate'], ('p10', 'p50', 'p90'))} & {g(d['doc_tokens_per_call'], ('p50', 'p90', 'max'))} \\\\")
         key = n.split(' ')[0]
         put(f'wl.{key}.calls', str(d['calls']), 'workload.json')
@@ -814,6 +856,166 @@ def main():
     CT = load('counts.json')
     for k_, v in CT.items():
         put(f'count.{k_}', str(v), 'counts.json')
+
+    # ------------------------------------------------------------------ rewrite of 2026-11-30
+    # Rounded prose variants (integer percentages, one decimal below 10), the merged quality table
+    # (Table 4), the regimes table (Table 6), the compact call-shape table (Table 2) and the inputs of
+    # Figure 1. Every value derives from a key above or from the same JSON fields; nothing is typed.
+    V = {k_: v for k_, v, _, _ in NUM}
+
+    def pr(x):
+        """prose rounding of a percentage: integer, or one decimal below 10"""
+        x = abs(float(x))
+        return f'{x:.1f}' if x < 9.95 else f'{x:.0f}'
+
+    def sci(x):
+        """a small number in LaTeX scientific notation, two significant digits"""
+        m, e = f'{float(x):.1e}'.split('e')
+        return f'${m}{{\\times}}10^{{{int(e)}}}$'
+
+    for w_, n_ in (('agent-ho', 'agent'), ('gcsn-ho', 'gcsn'), ('beir', 'beir')):
+        for end in ('min', 'max'):
+            put(f'r.best.warm.{n_}.{end}', f"{float(V[f'best.warm.{w_}.f32.{end}']):.1f}", 'speed.json', 'one decimal for prose')
+            if f'best.warm.{w_}.f32.nointel.{end}' in V:
+                put(f'r.best.warm.{n_}.nointel.{end}', f"{float(V[f'best.warm.{w_}.f32.nointel.{end}']):.1f}", 'speed.json', 'one decimal for prose')
+    for ds in ('scifact', 'nfcorpus'):
+        for mk in ('colbertv2', 'answersmall'):
+            k = f'q.intel.{ds}.{mk}'
+            put(f'r.{k}.relabs', pr(V[k + '.relabs']), 'quality_primary.json', 'K - F relative, %, prose rounding')
+            put(f'{k}.lo.abs', f"{abs(float(V[k + '.lo'])):.4f}", 'quality_primary.json', '|lower 95% bound of K - F|')
+            put(f'r.margin.{ds}.{mk}', pr(V[f'margin.{ds}.{mk}']), 'quality_extra.json', 'median first-to-tenth gap, %, prose rounding')
+            nd = {s_: float(V[f'nd.{ds}.{mk}.{s_}']) for s_ in ('bm25', 'F', 'K', 'Cb', 'Ca', 'NK')}
+            for s_, v_ in nd.items():
+                put(f'nd3.{ds}.{mk}.{s_}', f'{v_:.3f}', 'quality_primary.json / quality_extra.json', 'three decimals for prose')
+            put(f'rel.Cb.{ds}.{mk}', pr((nd['Cb'] - nd['F']) / nd['F'] * 100), 'quality_primary.json / quality_extra.json', '|C-b - F| / F, %')
+            put(f'rel.NK.{ds}.{mk}', pr((nd['NK'] - nd['Ca']) / nd['Ca'] * 100), 'quality_primary.json / quality_extra.json', '|NumKong - C-a| / C-a, %')
+            put(f'nkshare.{ds}.{mk}', f"{nd['NK'] / nd['Ca'] * 100:.0f}", 'quality_primary.json / quality_extra.json', 'NumKong nDCG@10 / exact nDCG@10 of its own contract (C-a), %')
+            if mk == 'colbertv2':
+                put(f'delta.share.{ds}', pr(0.01 / nd['F'] * 100), 'quality_primary.json', 'margin 0.01 as a share of the F baseline of ColBERTv2, %')
+    cv2 = ([abs(float(V[f'q.intel.{ds}.colbertv2.rel'])) for ds in ('scifact', 'nfcorpus')] +
+           [abs(float(V[f'nd.{ds}.colbertv2.NK']) - float(V[f'nd.{ds}.colbertv2.Ca'])) / float(V[f'nd.{ds}.colbertv2.Ca']) * 100 for ds in ('scifact', 'nfcorpus')])
+    put('cv2.maxloss', pr(max(cv2)), 'quality_primary.json / quality_extra.json',
+        'ColBERTv2: largest relative nDCG@10 loss of K (against F) and of NumKong (against C-a), %')
+    V = {k_: v for k_, v, _, _ in NUM}
+    put('nkshare.answersmall.min', min(V['nkshare.scifact.answersmall'], V['nkshare.nfcorpus.answersmall'], key=float), 'quality_extra.json')
+    put('nkshare.answersmall.max', max(V['nkshare.scifact.answersmall'], V['nkshare.nfcorpus.answersmall'], key=float), 'quality_extra.json')
+    put('r.ce.beir.S-vs-C.top1', f"{float(V['ce.beir.S-vs-C.top1']):.0f}", 'contract_effects.json', 'prose rounding')
+    put('ce.beir.S-vs-C.differ', f"{100 - float(V['ce.beir.S-vs-C.top1']):.0f}", 'contract_effects.json', 'share of BEIR calls whose top document differs between S and C, %')
+    put('ce.clamp.change.max', pr(max(100 - float(V[f'ce.{g}.clamp.top1']) for g in ('agent-ho', 'gcsn-ho', 'beir'))), 'contract_effects.json',
+        'largest share of calls whose top document the clamp changes, %')
+    put('ce.epsilon.maxabs.sci', sci(max(float(V[f'ce.{g}.epsilon-placement.maxabs']) for g in ('agent-ho', 'gcsn-ho', 'beir'))), 'contract_effects.json',
+        'largest score change from the epsilon placement')
+    put('ce.bf16.maxabs.sci', sci(max(float(V[f'ce.{g}.bf16-cast-of-rival-inputs.maxabs']) for g in ('agent-ho', 'gcsn-ho', 'beir'))), 'contract_effects.json')
+    for k_ in ('xplat.maxabs',):
+        put(k_ + '.sci', sci(V[k_]), 'quality_extra.json')
+    # error bounds of the exact float32 configurations, over the warm, busy-gap and one-thread rows
+    errs, mcpu = [], []
+    for mode in ('warm', 'parked', 'single'):
+        for p_, ws in SPEED.get(mode, {}).items():
+            for w_, rows_ in ws.items():
+                rows_ = rows_['rows'] if isinstance(rows_, dict) else rows_
+                for r in rows_ or []:
+                    if 'err' not in r or r.get('itype') != 'f32' or r.get('lib') in ('numkong', None) or str(r.get('arm', '')).startswith('node'):
+                        continue
+                    if p_ == 'm3max' and r.get('lib') == 'maxsim_cpu' and r['err'] > 1e-4:
+                        mcpu.append(r['err']); continue
+                    errs.append(r['err'])
+    put('err.exact.f32.max.sci', sci(max(errs)), 'speed.json', 'largest error of an exact float32 configuration against its own contract (maxsim-cpu on the M3 Max apart)')
+    put('err.maxsimcpu.m3max.min.sci', sci(min(mcpu)), 'speed.json', 'maxsim-cpu list interface on the M3 Max (issue 5)')
+    put('err.maxsimcpu.m3max.max.sci', sci(max(mcpu)), 'speed.json')
+    # NumKong top document against contract S (non-AMX CPUs) and its AMX bfloat16 path on Intel
+    t1 = [(r['top1_S'], p_, w_) for p_, ws in SPEED.get('warm', {}).items() for w_ in ('agent-ho', 'beir') for r in ws.get(w_, [])
+          if r.get('lib') == 'numkong' and 'top1_S' in r and p_ != 'intel']
+    for w_ in ('agent-ho', 'beir'):
+        v = [x[0] for x in t1 if x[2] == w_]
+        put(f'nk.top1S.{w_}.min', f'{min(v) * 100:.0f}', 'speed.json'); put(f'nk.top1S.{w_}.max', f'{max(v) * 100:.0f}', 'speed.json')
+    r = next(x for x in SPEED['warm']['intel']['beir'] if x.get('arm') == 'numkong_native_bf16')
+    put('nk.top1S.intel.bf16.beir', f"{r['top1_S'] * 100:.0f}", 'speed.json', 'NumKong bf16 (AMX path) on Intel, BEIR, top-1 = S')
+    # storage format arithmetic (dimension 128): int4 nibbles + float32 min, scale and norm per token
+    put('store.int4.bytes', str(math.ceil(128 / 2) + 12), 'format', 'ceil(dim/2) + 12 bytes per token at dimension 128')
+    put('store.f32.bytes', str(128 * 4), 'format', 'float32 bytes per token at dimension 128')
+    put('store.bf16.bytes', str(128 * 2), 'format', 'bfloat16 bytes per token at dimension 128')
+    put('store.int8.bytes', str(128), 'format', 'int8 bytes per token at dimension 128 (NumKong screen copy)')
+    put('store.ratio', f'{128 * 4 / (math.ceil(128 / 2) + 12):.1f}', 'format', 'float32 / int4 storage bytes per token')
+    wa_ = cache_agent_sizes()
+    if wa_:
+        put('agent.repos.n', str(len(wa_)), 'load.py cache', 'repositories (clusters) of the agent set')
+    # values quoted from the ColBERTv2 paper (end-to-end retrieval, Table of BEIR results)
+    put('lit.colbertv2.scifact', '0.693', 'santhanam2022colbertv2', 'published nDCG@10, quoted')
+    put('lit.colbertv2.nfcorpus', '0.338', 'santhanam2022colbertv2', 'published nDCG@10, quoted')
+    put('r.pipe.maxsim.med', V['pipe.maxsim.med'], 'post_checks.json', 'already one decimal')
+    put('beir.clusters', str(next(r['clusters'] for r in SPEED['warm']['intel']['beir'] if 'clusters' in r)), 'speed.json', 'query clusters of the pooled BEIR row')
+    for ds_ in ('scifact', 'nfcorpus'):
+        for mk_ in ('colbertv2', 'answersmall'):
+            ks_ = {int(c_.split('|k')[1]): v_['sources']['K']['ndcg10'] for c_, v_ in QP['intel']['cells'].items() if c_.startswith(f'{ds_}|{mk_}|k')}
+            put(f'bestk.{ds_}.{mk_}', str(max(ks_, key=ks_.get)), 'quality_primary.json', 'k with the highest nDCG@10 of the kernel (K)')
+    put('nkgap.low.threshold', '0.5', 'numkong_gap.json', 'gap threshold (%) of nkgap.low.rho.max, as coded above')
+
+    # facts that the paper used to type by hand (facts.py reads each from the file that holds it)
+    for k_, v in load('facts.json').items():
+        put(k_, v['value'], 'facts.json', v['source'] + ('; ' + v['note'] if v['note'] else ''))
+    V = {k_: v for k_, v, _, _ in NUM}
+    put('sweep.m3max.extra', str(int(V['sweep.m3max.cells']) - int(V['sweep.local.planned'])), 'speed.json / facts.json', 'complete cells beyond the reduced grid')
+    put('sweep.epyc.extra', str(int(V['sweep.epyc.cells']) - int(V['sweep.local.planned'])), 'speed.json / facts.json', 'complete cells beyond the reduced grid')
+    put('sweep.m3max.leftout', str(int(V['sweep.m3max.folders']) - int(V['sweep.m3max.cells'])), 'speed.json / facts.json', 'cell folders without a job list, left out')
+    # duration of one frozen closed-loop parallel-caller run (procs: recorded wall time + the 50 ms correction)
+    CF = load('conc.json')
+    dur = sorted(r['wall_ns'] / 1e6 + (50 if r['executor'] == 'procs' else 0) for p_ in CF for f_ in CF[p_] for a_ in CF[p_][f_]
+                 for r in CF[p_][f_][a_]['runs'] if r['type'] == 'closed')
+    put('concf.dur.min', f'{dur[0]:.0f}', 'conc.json', 'ms, shortest frozen closed-loop run'); put('concf.dur.med', f'{np_median(dur):.0f}', 'conc.json', 'ms, median')
+    put('concf.dur.max', f'{dur[-1] / 1000:.0f}', 'conc.json', 's, longest frozen closed-loop run')
+    # NumKong's largest k within a p95 of 0.25 ms on the cloud CPUs (both budget cells)
+    put('budget.nk.cloud.k025', str(min(max(v['k'] for a, v in BD[p_][c_]['budget']['0.25'].items() if v and a.startswith('numkong'))
+                                         for p_ in ('intel', 'amd', 'arm') for c_ in ('scifact|colbertv2', 'nfcorpus|answersmall'))), 'budget.json',
+        'smallest over the cloud CPUs and cells of the largest k a NumKong configuration reaches at 0.25 ms')
+    # configurations per CPU in the parallel-call score check
+    put('cc.arms.percpu', str(next(iter({len(c['arms']) for c in CC.values()}))) if len({len(c['arms']) for c in CC.values()}) == 1 else '??',
+        'post_checks.json', 'configurations checked per CPU and set')
+
+    # Table 4: quality at k = 100, primary test and score sources merged
+    rows = []
+    for ds, mk in (('scifact', 'colbertv2'), ('nfcorpus', 'colbertv2'), ('scifact', 'answersmall'), ('nfcorpus', 'answersmall')):
+        k = f'q.intel.{ds}.{mk}'; n = f'nd.{ds}.{mk}'
+        ok = float(V[k + '.lo']) > -0.01 and float(V[k + '.p']) < 0.05
+        diff = float(V[k + '.diff'])
+        rows.append(f"{DSN[ds]} & {MODN[mk]} & {V[n + '.bm25']} & {V[n + '.F']} & {V[n + '.K']} & "
+                    + ('\\loss{' if not ok else '{') + f"${V[k + '.diff']}$}} & ${V[k + '.rel']}$\\% & ${V[k + '.lo']}$ & {V[k + '.p']} & "
+                    + ('\\cmark' if ok else '\\xmark') + f" & {V[n + '.Cb']} & {V[n + '.NK']} \\\\")
+    open(os.path.join(TEX, 'quality.tex'), 'w').write('\n'.join(rows) + '\n')
+
+    # Table 6: other regimes per CPU (best exact library of any input type; ratios above 1: sweet-search faster)
+    def rc(v, red=True):
+        if v is None:
+            return '--'
+        x = float(v)
+        return (r'\loss{' + f'{x:.2f}' + '}') if (x < 1 and red) else f'{x:.2f}'
+    rows = []
+    for p in PLAT:
+        g = lambda key: V.get(key)
+        gap = ' / '.join(rc(g(f'best.parked.{p}.{w_}.any')) for w_ in ('agent-ho', 'gcsn-ho', 'beir'))
+        one = ' / '.join(rc(g(f'best.single.{p}.{w_}.any')) for w_ in ('agent-ho', 'gcsn-ho', 'beir'))
+        thr = ' / '.join(rc(g(f'conc.{p}.{f_}.n16.threads.exactratio')) for f_ in ('agent', 'gcsn'))
+        prc = ' / '.join(rc(g(f'conc.{p}.{f_}.n16.procs.exactratio')) for f_ in ('agent', 'gcsn'))
+        i4 = [float(V[k_]) for k_ in V if re.match(rf'int4\.{p}\.(agent-ho|gcsn-ho|beir)\.(numpy|maxsim_cpu)$', k_)]
+        put(f'int4self.{p}.min', f'{min(i4):.0f}', 'speed.json'); put(f'int4self.{p}.max', f'{max(i4):.0f}', 'speed.json')
+        mem = f"{V.get(f'mem.{p}.ours.bpt', '--')} / {V.get(f'mem.{p}.numpy_packed.bpt', '--')}"
+        rows.append(f"{PS[p]} & {gap} & {one} & {thr} & {prc} & {min(i4):.0f}--{max(i4):.0f} & {mem} \\\\")
+    open(os.path.join(TEX, 'regimes.tex'), 'w').write('\n'.join(rows) + '\n')
+
+    # Table 2: compact call shapes (median, with p10-p90 or the maximum)
+    rows = []
+    for n, d in WK.items():
+        f0 = lambda x: f'{x:,.0f}'
+        rows.append(f"{SETN[n]} & {f0(d['calls'])} & {f0(d['query_tokens']['p50'])} ({f0(d['query_tokens']['p10'])}--{f0(d['query_tokens']['p90'])}) & "
+                    f"{f0(d['pool']['p50'])} ({f0(d['pool']['p10'])}--{f0(d['pool']['max'])}) & {f0(d['doc_tokens_per_candidate']['p50'])} "
+                    f"({f0(d['doc_tokens_per_candidate']['p10'])}--{f0(d['doc_tokens_per_candidate']['p90'])}) & {f0(d['doc_tokens_per_call']['p50'])} \\\\")
+    open(os.path.join(TEX, 'workload_compact.tex'), 'w').write('\n'.join(rows) + '\n')
+
+    # Figure 1 inputs: the same values as the nd.* and margin.* keys
+    fig1 = {'quality': {f'{ds}|{mk}': {s_: float(V[f'nd.{ds}.{mk}.{s_}']) for s_ in ('bm25', 'F', 'K', 'Cb', 'NK')}
+                        for ds in ('scifact', 'nfcorpus') for mk in ('colbertv2', 'answersmall')},
+            'margin_pct': {f'{ds}|{mk}': float(V[f'margin.{ds}.{mk}']) for ds in ('scifact', 'nfcorpus') for mk in ('colbertv2', 'answersmall')}}
+    json.dump(fig1, open(os.path.join(T, 'fig_quality.json'), 'w'), indent=1)
 
     # ------------------------------------------------------------------ write numbers.tex and RESULTS-paper.md
     seen = {}
@@ -833,7 +1035,9 @@ def main():
           '| warm.tex, parked.tex, single.tex, int4self.tex, losses.tex, replica.tex | speed.json |',
           '| primary.tex | quality_primary.json |', '| effects.tex | quality_primary.json + quality_extra.json |',
           '| contract_effects.tex | contract_effects.json |', '| correctness.tex | speed.json |', '| memory.tex | memory.json |',
-          '| conc.tex | conc.json |', '| budget.tex | budget.json |', '| workload.tex | workload.json |', '',
+          '| conc.tex | conc.json |', '| budget.tex | budget.json |', '| workload.tex | workload.json |',
+          '| quality.tex (Table 4) | quality_primary.json + quality_extra.json |', '| regimes.tex (Table 6) | speed.json + conc2.json + memory.json |',
+          '| workload_compact.tex (Table 2) | workload.json |', '| ../analysis/tables/fig_quality.json (Figure 1 input) | quality_primary.json + quality_extra.json |', '',
           f'## Prose numbers ({len(seen)})', '', '| key | value | source | note |', '|---|--:|---|---|']
     for k_, (v, s, n) in sorted(seen.items()):
         L.append(f'| `{k_}` | {v} | `tables/{s}` | {n} |')

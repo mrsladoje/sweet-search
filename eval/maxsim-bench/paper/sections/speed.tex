@@ -1,0 +1,102 @@
+\section{CPU speed across operating regimes}
+\label{sec:speed}
+
+\subsection{Warm calls}
+\label{sec:warm}
+
+With warm calls, our kernel was faster than every exact float32 library on the captured Agent and CodeSearchNet calls on all five CPUs, and on the fresh BEIR calls on four of them (Table~\ref{tab:warm}, Figure~\ref{fig:ratios}).
+The fastest exact float32 library needed \nm{r.best.warm.agent.min}--\nm{r.best.warm.agent.max}$\times$ our kernel's time on Agent calls and \nm{r.best.warm.gcsn.min}--\nm{r.best.warm.gcsn.max}$\times$ on CodeSearchNet calls.
+On BEIR calls, the closest float32 library needed \nm{r.best.warm.beir.nointel.min}--\nm{r.best.warm.beir.nointel.max}$\times$ the time on AMD, Graviton4, the M3 Max and the EPYC.
+On Intel BEIR calls, PyTorch with float32 inputs in its padded flat layout was faster, at \nm{warm.intel.beir.torch.f32}$\times$ our kernel's time.
+This is the second of its two frozen configurations for that workload; the first was slower than our kernel.
+BEIR calls are the largest of the replayed calls, with 32 query tokens and a median of \nm{wl.beir.pool50} candidates (Table~\ref{tab:workload}).
+PyTorch with bfloat16 inputs, which can use the AMX tile unit on Intel, was also faster on Intel BEIR calls (\nm{warm.intel.beir.torch.bf16}$\times$).
+Its rounded inputs change scores by up to \nm{ce.bf16.maxabs.sci} (Section~\ref{sec:contract-effects}), and its own arithmetic adds an error of similar size (Table~\ref{tab:correctness}).
+Each library is at the faster of its two frozen configurations, so ``all cores'' is not always the tested condition: on the M3 Max, several libraries are fastest with one thread.
+NumKong, which approximates the maximum, was faster on Intel and Graviton4 (Section~\ref{sec:others}).
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\caption{\textbf{Warm calls: our kernel is faster on most CPU--set pairs.} Library time / time of our kernel, geometric mean over calls (above 1: our kernel faster), with the 95\% workload interval below. Each library at the faster of its two frozen configurations; NumKong ($\dagger$, approximate) at its fastest input type. Red bold: the library is faster by the rule of Section~\ref{sec:protocol}. $\ast$: invalid scores on part of the calls (Section~\ref{sec:defects}). On the EPYC this protocol handicapped NumKong (Section~\ref{sec:others}); the other CPUs were not checked. BEIR: 20 sets pooled, \nm{beir.clusters} query clusters, fresh. \pe: previously examined. prev./prod.\ path: the engine's previous and current Node.js product paths (Appendix~\ref{app:product}).}
+\label{tab:warm}
+\begin{tabular}{llrrrrrrrrr}
+\toprule
+CPU & set & calls & NumPy & PyTorch & PyTorch bf16 & maxsim-cpu & NextPlaid & NumKong$^\dagger$ & prev.\ path & prod.\ path \\
+\midrule
+\inputtable{tables/warm.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/ratios.pdf}
+\caption{\textbf{Most library markers lie right of 1.} Warm speed ratios (library time / time of our kernel; right of the line: our kernel faster) with the 95\% workload interval, per CPU and set. Each library at the faster of its two frozen configurations; NumKong at its fastest input type. Agent and CodeSearchNet calls: previously examined; BEIR: fresh held-out.}
+\label{fig:ratios}
+\end{figure}
+
+\subsection{Call shapes}
+\label{sec:sweep}
+
+Our kernel did not win at every call size: its losses form bands of call shapes, and the bands differ by CPU (Figure~\ref{fig:sweep}).
+The fastest frozen exact float32 library had a ratio below 1 in \nm{sweep.intel.lose} of \nm{sweep.intel.cells} sweep cells on Intel, \nm{sweep.amd.lose} on AMD and \nm{sweep.arm.lose} on Graviton4.
+On the M3 Max and the EPYC, whose reduced grids were fixed before any result (item~\ref{dev:grid}), this was \nm{sweep.m3max.lose} of \nm{sweep.m3max.cells} and \nm{sweep.epyc.lose} of \nm{sweep.epyc.cells} cells.
+On Intel, every loss is to PyTorch, mostly with 32 or 64 query tokens and at pool sizes from 1 to 4,096 documents.
+On AMD, PyTorch was faster for pools of 64 to 1,024 short documents at every query length, while our kernel was faster for smaller and larger pools.
+This band lies above the 90th percentile of Agent pools and above every CodeSearchNet pool, but such pools occur in BEIR-like reranking (Table~\ref{tab:workload}).
+On Graviton4, the losses lie at 32 and 64 query tokens, mostly with 256 to 4,096 documents (PyTorch) and with single documents (NumPy).
+On the M3 Max, maxsim-cpu and PyTorch, both on Apple Accelerate, were faster for single documents with 32 or 64 query tokens and for the largest pools.
+At 8 query tokens, our kernel was faster in every cell on Graviton4 and the M3 Max.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/sweep.pdf}
+\caption{\textbf{Losses form bands of call shape.} Size sweep (previously examined), warm: fastest frozen exact float32 library / our kernel per cell, geometric mean over the cell's calls. Blue: our kernel faster; red: the library faster; log colour scale centred on 1. Columns: CPUs; rows: query tokens; inside each panel, documents per call against tokens per document. ``---'': cell not run (reduced local grid).}
+\label{fig:sweep}
+\end{figure}
+
+\subsection{Where other libraries are faster}
+\label{sec:others}
+
+Another library was faster than our kernel in each of the following nine regimes.
+Counted over CPUs, modes, sets or sweep cells, libraries and input types, \nm{losses.total} cases have a ratio below 1 (Table~\ref{tab:losses}).
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{PyTorch on BEIR calls.} On Intel, PyTorch with float32 inputs needed \nm{warm.intel.beir.torch.f32}$\times$ our kernel's time and was faster on \nm{beirset.intel.PyTorch.f32} of 20 BEIR sets (Table~\ref{tab:warm}). Set by set, PyTorch with bfloat16 inputs was faster on \nm{beirset.intel.PyTorch.bf16} sets on Intel and \nm{beirset.arm.PyTorch.bf16} on Graviton4, PyTorch with float32 inputs on \nm{beirset.m3max.PyTorch.f32} on the M3 Max, and NumPy on \nm{beirset.epyc.NumPy.f32} on the EPYC.
+\item \textbf{Call shapes.} Counting bfloat16 libraries too, an exact library had a ratio below 1 in \nm{sweep.intel.loseany} (Intel), \nm{sweep.amd.loseany} (AMD), \nm{sweep.arm.loseany} (Graviton4), \nm{sweep.m3max.loseany} (M3 Max) and \nm{sweep.epyc.loseany} (EPYC) sweep cells (Figure~\ref{fig:sweep}). The worst was \nm{sweep.intel.worstany}$\times$ (Intel, \nm{sweep.intel.worstany.where}).
+\item \textbf{NumKong, approximate.} NumKong was faster on all three sets on Intel, where part of its outputs were invalid, and on Graviton4; it was also faster on \nm{beirset.amd.NumKong.f32} of 20 BEIR sets on AMD and in \nm{nksweep.m3max} (M3 Max) to \nm{nksweep.intel} (Intel) sweep cells. On Intel, its bfloat16 path gave better quality than our kernel with answerai-colbert-small at a lower p95 (Section~\ref{sec:margins}).
+\item \textbf{Total time.} Weighted by total time instead of the geometric mean, \nm{totalflip.n} BEIR rows of approximate or bfloat16 configurations change sides of 1, but no exact float32 row does (Appendix~\ref{app:robust}).
+\item \textbf{After a 5\,ms busy gap.} NumPy was faster than the bare kernel on Intel, Graviton4, the M3 Max and the EPYC, in a mode in which our worker pool has parked (Table~\ref{tab:regimes}). The prewarm call of the product path closes the gap on Intel and M3 Max Agent calls but not on the EPYC (Appendix~\ref{app:product}).
+\item \textbf{One thread.} With one thread each, a library was faster on BEIR calls on every CPU (Table~\ref{tab:regimes}). On the M3 Max it was faster on every set, because Accelerate runs matrix products on the AMX coprocessor whatever the thread limit.
+\item \textbf{Parallel callers\ph.} With 16 callers in one shared process, an exact library had the higher throughput in \nm{conc.n16.threads.lost} of \nm{conc.pairs} CPU--workload pairs, and our kernel's throughput fell by \nm{conc.thrdrop.min}--\nm{conc.thrdrop.max}\% from one caller (Table~\ref{tab:regimes}). With one process per caller this was \nm{conc.n16.procs.lost} of \nm{conc.pairs}, while NumKong had the higher throughput in \nm{conc.n16.procs.nklost} of \nm{conc.pairs} pairs; in the open loop the best exact library had the lower p99 in \nm{conc.open.lost} pairs (Appendix~\ref{app:conc}).
+\item \textbf{Quality per budget.} On Intel, PyTorch reached a larger $k$ than our kernel in \nm{budget.intel.libbigger.n} of \nm{budget.intel.readings.n} budget readings, and on Graviton4 in \nm{budget.arm.libbigger.n}. With answerai-colbert-small, float32 storage gave better quality at every budget on every CPU (Section~\ref{sec:margins}).
+\item \textbf{Quality of the int4 contract.} Contract S on int4 storage lost \nm{r.q.intel.scifact.answersmall.relabs}\% and \nm{r.q.intel.nfcorpus.answersmall.relabs}\% of the nDCG@10 (relative) for answerai-colbert-small and ranked worse than BM25 alone on NFCorpus (Table~\ref{tab:quality}). Every float32 library on the same int4 data inherits this loss, while a system that stores float32 does not.
+\end{enumerate}
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{Outside warm all-core calls, libraries often win.} Best exact library (any input type) against our kernel, as A / C / B for Agent\pe, CodeSearchNet\pe{} and BEIR calls. Busy gap and one thread: library time / our kernel's time. 16 callers\ph: our kernel's throughput / the library's. Above 1: our kernel faster; red: below 1. int4-self: range for NumPy and maxsim-cpu decoding int4 in their timed call. Bytes per stored token: our kernel / NumPy float32. ``--'': not run.}
+\label{tab:regimes}
+\begin{tabular}{lllllll}
+\toprule
+CPU & 5\,ms busy gap & one thread & 16 callers, one process & 16 callers, own processes & int4-self & bytes per token \\
+& A / C / B & A / C / B & A / C & A / C & & \\
+\midrule
+\inputtable{tables/regimes.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the EPYC, the warm protocol also handicapped NumKong\ph: its native configuration ran about \nm{prot.nk.handicap}$\times$ slower than with distinct calls timed back to back.
+NumKong then needed \nm{prot.nk.main.ratio}$\times$ our kernel's time under the warm protocol and \nm{prot.nk.A.ratio}$\times$ back to back, while the exact libraries became slower, not faster, without the warm-up call (Appendix~\ref{app:floor}).
+For the exact libraries, the smallest possible call\ph{} took \nm{range.floor.exact.min}--\nm{range.floor.exact.max}\% of a median Agent call's time.
+In all \nm{floor.beyond.n} CPU--library pairs where our kernel's median call was shorter, the library's median call minus its smallest call still took at least \nm{floor.beyond.min}$\times$ our kernel's whole median call, although this probe does not decompose the cost of a call (Appendix~\ref{app:floor}).
+
+\subsection{The share of MaxSim in a search}
+\label{sec:pipeline}
+
+In sweet-search's search path on the M3 Max, the kernel took a median of \nm{pipe.maxsim.med}\% of the time of a held-out agent search call and \nm{pipe.maxsim.p90}\% at the 90th percentile (Appendix~\ref{app:product}).
+This share supports no end-to-end speed-up claim, and it does not show that a slower kernel would be acceptable elsewhere.
+Candidate fetch and query encoding took most of the time, with medians of \nm{pipe.fetch.med}\% and \nm{pipe.encoding.med}\% of a call.
+The speed differences above therefore matter where MaxSim is a larger share of a search: with many more candidates per call (Section~\ref{sec:sweep}), with many callers (Appendix~\ref{app:conc}), or behind a faster encoder and fetch than ours.

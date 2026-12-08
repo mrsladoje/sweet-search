@@ -1,0 +1,60 @@
+\section{Recommendations and limitations}
+\label{sec:discussion}
+
+\subsection{Recommendations}
+\label{sec:recs}
+
+Seven recommendations for people who build or choose MaxSim kernels follow from five CPUs, two public models and the workloads of Section~\ref{sec:workload}.
+\begin{enumerate}\setlength\itemsep{1pt}
+\item \textbf{Check every implementation against a reference of its own contract.} Include fixtures with negative best matches, ragged document lengths and padding. Such fixtures, and reference checks on replayed calls, found the three defects of Section~\ref{sec:defects}.
+\item \textbf{Report the contract and the storage type with every score.} On int4 tokens, contracts S and C keep the same top document on only \nm{r.ce.beir.S-vs-C.top1}\% of BEIR calls (Section~\ref{sec:contract-effects}), so speed or quality numbers under different contracts are not comparable.
+\item \textbf{Evaluate renormalization of decoded tokens when you store quantized tokens.} On our int4 data, contract C removed most of the loss of answerai-colbert-small but still failed the margin (Section~\ref{sec:margins}). This analysis is post hoc and depends on the model, so a changed rule needs a fresh test.
+\item \textbf{Test an approximate MaxSim on your own model before you use it}, and on a model whose candidate scores lie close together, not only on ColBERTv2. NumKong reached \nm{nkshare.answersmall.min}--\nm{nkshare.answersmall.max}\% of the exact score of its own contract on answerai-colbert-small, against a loss of at most \nm{cv2.maxloss}\% on ColBERTv2 (Section~\ref{sec:margins}).
+\item \textbf{Work around the known maxsim-cpu defects.} On x86, call maxsim-cpu~\nm{ver.maxsimcpu} with at most 32 query tokens per call. On AArch64, do not mix document lengths in one call of its list interface.
+\item \textbf{Prefer one process per caller for many concurrent requests} with our kernel. With 16 callers in one shared process, its throughput fell by \nm{conc.thrdrop.min}--\nm{conc.thrdrop.max}\% (Appendix~\ref{app:conc}).
+\item \textbf{Benchmark with your own call shapes, call rate and conditions.} The fastest implementation changed with call size, thread budget, busy gaps, back-to-back load and the CPU (Section~\ref{sec:others}).
+\end{enumerate}
+
+\subsection{Limitations}
+\label{sec:limits}
+
+\paragraph{Scope.}
+This paper covers CPUs and reranking only, and it claims neither the fastest MaxSim in general, nor an end-to-end search speed-up, nor any GPU result.
+We did not run GPU kernels, WARP, EMVB, PLAID's candidate generation or full engines, because they solve search over a corpus or need another input.
+maxsim-lut uses a compressed residual format and therefore another contract.
+We did not measure search pipelines in which MaxSim is a larger share of a call, and we did not test fewer threads per call in one process.
+We do not decompose the cost of a call (item~\ref{dev:claimrule} of Appendix~\ref{app:deviations}).
+So we do not know why our kernel is faster in most warm cells, or why it loses in the sweep bands, on Intel BEIR calls, after a busy gap or with many callers in one process.
+
+\paragraph{Workloads.}
+The Agent and CodeSearchNet calls come from one engine with one production model (dimension 128), and their shapes are unique calls, not a request-frequency distribution.
+We had seen aggregate results on the Agent, CodeSearchNet and sweep sets before the freeze, so only the BEIR sets are fresh.
+These use two public models and two small datasets, and they repeat each query over two models and five values of $k$.
+FiQA was planned but not built, because its licence allows only non-commercial use.
+
+\paragraph{Uncertainty.}
+The Agent interval rests on \nm{agent.repos.n} repositories, and with so few clusters a percentile bootstrap can be too narrow, so we also give per-repository ranges.
+The BEIR intervals cover the sampling of queries only, not other datasets or models.
+The rule for ``faster'' is applied to many comparisons without correction.
+The parallel-caller results come from a post-freeze rerun on previously examined sets with three runs of at least 3\,s per configuration, and we checked the scores of parallel calls on two CPUs only.
+
+\paragraph{Machines.}
+Three CPU types ran in a public cloud with shared tenancy, four instances per type plus a replica, and we cannot show that the physical hosts differed.
+The Mac and the EPYC ran a reduced sweep grid and no BEIR busy-gap groups, and the Mac, a laptop in interactive use, allowed 15\% background load at its idle gate.
+No configuration was pinned to a core, so the one-thread results are one-thread, not one-core, results.
+
+\paragraph{Tested interfaces.}
+We measured each library through the tested interface (Python, or a Rust loop over its C API); another binding, BLAS build (we did not test MKL) or batching scheme can change its numbers.
+The shortlist chose configurations by total development time, while we report geometric means, and its BEIR choice on sweep cells failed at least once: the first frozen PyTorch configuration on Intel BEIR calls was much slower than the second.
+maxsim-cpu has no AArch64 Linux wheel (a source build might run on Graviton4), the BLIS NumPy configurations on AMD did not run interleaved, and a compiled decoder would beat the int4-self configurations.
+The libraries had no prewarm call, and our kernel had one more round of tuning on development data while the libraries received configuration selection only.
+
+\paragraph{Quality.}
+The non-inferiority test covers $k = 100$ on four model--dataset pairs, and its margin was set by the authors, not derived from an application.
+The contract-C analysis is post hoc, and we did not test a changed scoring rule.
+NumKong's collapse at close scores is shown on synthetic vectors only, not on the BEIR data, and the margin explanation of the int4 loss is consistent with the data but not tested.
+
+\paragraph{Authorship.}
+The authors wrote the kernel, the benchmark and the library adapters.
+The freeze, the frozen shortlist, the fixed claim rules and the release of all raw results are our answer to this conflict.
+Readers can recompute every table from the released results, and an independent rerun by others would be stronger evidence.

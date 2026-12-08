@@ -59,6 +59,10 @@ def main():
                     for tp in a['env'].get('threadpools') or []:
                         blas[f"{arm}:{tp.get('user_api')}"] = f"{tp.get('internal_api')} {tp.get('version')} ({tp.get('num_threads')} threads)"
             d['threadpools_agent_ho'] = blas
+            # library and runtime versions recorded in the env block of every result file (rewrite of 2026-11-30)
+            arms = cache(p)['agent-ho']['arms']
+            d['torch'] = sorted({a['env']['torch'] for a in arms.values() if a['env'].get('torch')})
+            d['node'] = sorted({a['env']['node'] for a in arms.values() if a['env'].get('node')})
         res[p] = d
     dump('machines.json', res)
     for p, d in res.items():

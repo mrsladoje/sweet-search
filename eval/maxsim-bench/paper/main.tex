@@ -10,7 +10,7 @@
 \usepackage[table]{xcolor}
 \usepackage{microtype}
 \usepackage{caption}
-\usepackage[hidelinks]{hyperref}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}% unique anchors: uncaptioned longtables reset the table counter
 \usepackage{xspace}
 \usepackage[section]{placeins}
 \renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}\renewcommand{\floatpagefraction}{0.8}\setcounter{totalnumber}{6}\setcounter{topnumber}{4}
@@ -28,31 +28,31 @@
 \newcommand{\loss}[1]{\textbf{\textcolor{red!65!black}{#1}}}
 \newcommand{\cmark}{\checkmark}
 \newcommand{\xmark}{$\times$}
-\newcommand{\sweet}{\textsf{sweet}\xspace}
+\newcommand{\sweet}{sweet-maxsim\xspace}% the engine; after the first use the prose says ``our kernel''
+\newcommand{\pe}{\textsuperscript{$\circ$}}% previously examined set (aggregates seen before the freeze)
+\newcommand{\ph}{\textsuperscript{$\sharp$}}% analysis or check added after the freeze (post hoc)
 \newcommand{\benchname}{\textsc{LIRK-Bench}\xspace}% Late-Interaction Reranking Kernels benchmark
 
 \title{MaxSim Is Not One Function:\\\benchname, a Benchmark of CPU Late-Interaction Kernels\\for ColBERT-Style Reranking}
-\author{\TODO{authors and affiliations}}
-\date{Draft, \today}
+\author{Marko Sladojevi\'{c}\textsuperscript{1} and Marko Arsenovi\'{c}\textsuperscript{1,*}\\[4pt]
+  \small\textsuperscript{1}Faculty of Technical Sciences, University of Novi Sad, 21000 Novi Sad, Serbia\\
+  \small\textsuperscript{*}Correspondence: \texttt{arsenovic@uns.ac.rs}}
+\date{}
 
 \begin{document}
 \maketitle
 
 \input{sections/abstract}
-\input{sections/findings}
 \input{sections/intro}
 \input{sections/related}
-\input{sections/workload}
 \input{sections/contracts}
-\input{sections/method}
-\input{sections/results}
-\input{sections/losses}
-\input{sections/correctness}
-\input{sections/recommendations}
-\input{sections/pipeline}
-\input{sections/limits}
-\input{sections/repro}
+\input{sections/benchmark}
+\input{sections/quality}
+\input{sections/speed}
+\input{sections/discussion}
 \input{sections/conclusion}
+
+\input{sections/declarations}
 
 \bibliographystyle{plainurl}
 \bibliography{refs,refs-own}

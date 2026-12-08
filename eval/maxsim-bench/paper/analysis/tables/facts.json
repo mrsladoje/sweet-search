@@ -1,0 +1,292 @@
+{
+ "ver.torch": {
+  "value": "2.14.1",
+  "source": "eval/maxsim-bench/requirements-linux-x86_64.lock",
+  "note": "pinned in linux-aarch64, linux-x86_64, macos-arm64"
+ },
+ "ver.numkong": {
+  "value": "7.8.5",
+  "source": "eval/maxsim-bench/requirements-linux-x86_64.lock",
+  "note": "pinned in linux-aarch64, linux-x86_64, macos-arm64"
+ },
+ "ver.maxsimcpu": {
+  "value": "0.1.0",
+  "source": "eval/maxsim-bench/requirements-linux-x86_64.lock",
+  "note": "pinned in linux-x86_64, macos-arm64"
+ },
+ "ver.numpy": {
+  "value": "2.5.4",
+  "source": "eval/maxsim-bench/requirements-linux-x86_64.lock",
+  "note": "pinned in linux-aarch64, linux-x86_64, macos-arm64"
+ },
+ "ver.pylate": {
+  "value": "1.6.0",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": "PyLate version of the BEIR build; bench.py re-implements its colbert_scores"
+ },
+ "ver.python.cloud": {
+  "value": "3.12.3",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "env block of the result files"
+ },
+ "ver.python.local": {
+  "value": "3.12.13",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "env block of the result files (M3 Max and EPYC)"
+ },
+ "ver.numpy.run": {
+  "value": "2.5.4",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "ver.openblas.numpy": {
+  "value": "0.3.34",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "OpenBLAS of NumPy's wheel (threadpoolctl), all Linux machines"
+ },
+ "ver.torch.run": {
+  "value": "2.14.1",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "ver.node": {
+  "value": "24.18.0",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "env block of the Node.js result files, all five CPUs"
+ },
+ "ver.rust.cloud": {
+  "value": "1.97.1",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "machine.txt of the cloud instances; not recorded on the M3 Max and the EPYC"
+ },
+ "ver.blis": {
+  "value": "2.0",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "ver.openblas.sys.intelamd": {
+  "value": "0.3.26",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "per CPU: {'intel': '0.3.26', 'amd': '0.3.26', 'epyc': '0.3.32'}"
+ },
+ "ver.openblas.sys.epyc": {
+  "value": "0.3.32",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "ver.macos": {
+  "value": "26.3.1",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.intel.cores": {
+  "value": "8",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "lscpu in machine.txt"
+ },
+ "hw.intel.tpc": {
+  "value": "2",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.intel.instance": {
+  "value": "c8i.4xlarge",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.amd.cores": {
+  "value": "16",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "lscpu in machine.txt"
+ },
+ "hw.amd.tpc": {
+  "value": "1",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.amd.instance": {
+  "value": "c8a.4xlarge",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.arm.cores": {
+  "value": "16",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "lscpu in machine.txt"
+ },
+ "hw.arm.tpc": {
+  "value": "1",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.arm.instance": {
+  "value": "c8g.4xlarge",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.m3max.cores": {
+  "value": "12",
+  "source": "~/.ss-eval/maxsim-local/m3max/groups-heldout.jsonl",
+  "note": "thread budget \"physical or performance cores\" of the frozen plan"
+ },
+ "hw.m3max.logical": {
+  "value": "16",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.m3max.second": {
+  "value": "4",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "M3 Max: efficiency cores (logical CPUs - performance cores); EPYC: threads per core"
+ },
+ "hw.epyc.cores": {
+  "value": "4",
+  "source": "~/.ss-eval/maxsim-local/epyc/groups-heldout.jsonl",
+  "note": "thread budget \"physical or performance cores\" of the frozen plan"
+ },
+ "hw.epyc.logical": {
+  "value": "8",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": ""
+ },
+ "hw.epyc.second": {
+  "value": "2",
+  "source": "eval/maxsim-bench/paper/analysis/tables/machines.json",
+  "note": "M3 Max: efficiency cores (logical CPUs - performance cores); EPYC: threads per core"
+ },
+ "beir.scifact.queries": {
+  "value": "300",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": ""
+ },
+ "beir.scifact.docs": {
+  "value": "5,183",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": ""
+ },
+ "beir.scifact.docs.encoded": {
+  "value": "5,178",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": "documents that give tokens (both models)"
+ },
+ "beir.nfcorpus.queries": {
+  "value": "323",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": ""
+ },
+ "beir.nfcorpus.docs": {
+  "value": "3,633",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": ""
+ },
+ "beir.nfcorpus.docs.encoded": {
+  "value": "3,626",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": "documents that give tokens (both models)"
+ },
+ "beir.model.answersmall.doclen": {
+  "value": "300",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": ""
+ },
+ "beir.model.colbertv2.doclen": {
+  "value": "180",
+  "source": "~/.ss-eval/maxsim-beir-prep/MANIFEST.json",
+  "note": ""
+ },
+ "dev.agent.calls": {
+  "value": "655",
+  "source": "eval/maxsim-bench/overlap-audit.json",
+  "note": ""
+ },
+ "dev.gcsn.calls": {
+  "value": "3,582",
+  "source": "eval/maxsim-bench/overlap-audit.json",
+  "note": ""
+ },
+ "dev.sweep.calls": {
+  "value": "207",
+  "source": "eval/maxsim-bench/overlap-audit.json",
+  "note": ""
+ },
+ "overlap.gcsn.texts": {
+  "value": "6",
+  "source": "eval/maxsim-bench/overlap-audit.json",
+  "note": "held-out query texts that also occur in the development split"
+ },
+ "overlap.gcsn.calls": {
+  "value": "7",
+  "source": "eval/maxsim-bench/overlap-audit.json",
+  "note": "held-out calls removed before the freeze"
+ },
+ "split.agent.questions": {
+  "value": "200",
+  "source": "core/prompt-optimization/data/final-run/questions-heldout.json",
+  "note": "seed 42, frozen 2026-10-05T12:26:02.884Z"
+ },
+ "split.agent.seed": {
+  "value": "42",
+  "source": "core/prompt-optimization/data/final-run/questions-heldout.json",
+  "note": ""
+ },
+ "fix.known.n": {
+  "value": "4",
+  "source": "~/.ss-eval/maxsim-cloud/s8",
+  "note": "14 fixture logs; intel numkong_f16, intel numkong_native_f16, m3max maxsim_cpu_variable, m3max maxsim_cpu_variable_int4"
+ },
+ "noise.R.min": {
+  "value": "3",
+  "source": "~/.ss-eval/maxsim-cloud/s5-dev",
+  "note": "{'intel': 3, 'epyc': 3, 'amd': 3, 'arm': 3, 'm3max': 4}"
+ },
+ "noise.R.max": {
+  "value": "4",
+  "source": "~/.ss-eval/maxsim-cloud/s5-dev",
+  "note": ""
+ },
+ "sweep.m3max.folders": {
+  "value": "32",
+  "source": "~/.ss-eval/maxsim-local/m3max/ho-warm",
+  "note": "sweep cell folders written"
+ },
+ "sweep.epyc.folders": {
+  "value": "28",
+  "source": "~/.ss-eval/maxsim-local/epyc/ho-warm",
+  "note": "sweep cell folders written"
+ },
+ "sweep.local.planned": {
+  "value": "24",
+  "source": "~/.ss-eval/maxsim-local/epyc/groups-heldout.jsonl",
+  "note": "cells of the reduced grid in both local plans"
+ },
+ "floor.arm.inst.floordiff": {
+  "value": "11",
+  "source": "~/.ss-eval/maxsim-cloud/r2/arm-r2a/floor/floor.json",
+  "note": "largest |difference| of the smallest call between the instances, % of the smaller (19 configurations)"
+ },
+ "floor.arm.inst.sharediff": {
+  "value": "0.7",
+  "source": "~/.ss-eval/maxsim-cloud/r2/arm-r2b/floor/floor.json",
+  "note": "largest |difference| of the share of the median call, percentage points"
+ },
+ "mrr.gcsn.dev.base": {
+  "value": "86.74",
+  "source": "~/.ss-eval/maxsim-cloud/box-mrr-keep/gencodesearchnet_2026-10-16T04-37-37-613Z.json",
+  "note": "MRR@10, %, old addon d66e6344, 3600 development queries (run 'base --skip-index' in mrr.log)"
+ },
+ "mrr.gcsn.dev.paper": {
+  "value": "86.74",
+  "source": "~/.ss-eval/maxsim-cloud/box-mrr-keep/gencodesearchnet_2026-10-16T04-40-29-888Z.json",
+  "note": "MRR@10, %, new addon 5d373fae, 3600 development queries (run 'paper --skip-index' in mrr.log)"
+ },
+ "mrr.gcsn.dev": {
+  "value": "86.74",
+  "source": "~/.ss-eval/maxsim-cloud/box-mrr-keep",
+  "note": "MRR@10 of both addons, %, when equal"
+ },
+ "mrr.gcsn.dev.queries": {
+  "value": "3,600",
+  "source": "~/.ss-eval/maxsim-cloud/box-mrr-keep",
+  "note": "development queries of both runs"
+ }
+}

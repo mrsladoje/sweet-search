@@ -4,10 +4,9 @@ type: software
 title: "LIRK-Bench"
 abstract: "A benchmark of CPU late-interaction reranking kernels (MaxSim) that checks each implementation against a reference of its own scoring rule. Code, replay-set format, scoring contracts and analysis."
 authors:
-  - family-names: "TODO"
-    given-names: "TODO"
-    # affiliation: "TODO"
-    # orcid: "https://orcid.org/TODO"
+  - family-names: "Sladojević"
+    given-names: "Marko"
+    affiliation: "Faculty of Technical Sciences, University of Novi Sad"
 repository-code: "https://github.com/mrsladoje/sweet-search"
 license: Apache-2.0
 keywords:
@@ -17,15 +16,24 @@ keywords:
   - reranking
   - benchmark
   - CPU kernels
-# version: TODO          (set at the release)
-# date-released: TODO    (YYYY-MM-DD, set at the release)
-# doi: TODO              (Zenodo DOI of the data and code release, "10.5281/zenodo.NNNNNNN")
+version: "1.0"
+date-released: 2026-12-08
+doi: "10.5281/zenodo.24983320"
 preferred-citation:
   type: article
   title: "MaxSim Is Not One Function: LIRK-Bench, a Benchmark of CPU Late-Interaction Kernels for ColBERT-Style Reranking"
   authors:
-    - family-names: "TODO"
-      given-names: "TODO"
+    - family-names: "Sladojević"
+      given-names: "Marko"
+      affiliation: "Faculty of Technical Sciences, University of Novi Sad"
+    - family-names: "Arsenović"
+      given-names: "Marko"
+      affiliation: "Faculty of Technical Sciences, University of Novi Sad"
+      email: "arsenovic@uns.ac.rs"
   journal: "arXiv preprint"
   year: 2026
-  notes: "TODO: arXiv identifier (arXiv:TODO). Add 'identifiers' with the arXiv id and the Zenodo DOI once they exist."
+  identifiers:
+    - type: doi
+      value: "10.5281/zenodo.24983320"
+      description: "Raw results and replay format (Zenodo)"
+  # arXiv identifier: add here after submission (type: other, value: "arXiv:NNNN.NNNNN")

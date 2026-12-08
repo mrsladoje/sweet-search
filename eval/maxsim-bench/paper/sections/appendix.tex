@@ -1,8 +1,15 @@
+% Appendix order (CRITIQUE section 3): A deviations, B data, C threats, D terms, E machines and software,
+% F replay format, G robustness and instance spread, H smallest call and warm-up, I parallel callers,
+% J document length, K product paths, L per-machine tables.
+\newcounter{dev}
+\newcommand{\dev}[1]{\refstepcounter{dev}\thedev\label{#1}}
+
 \section{Deviations from the plan}
 \label{app:deviations}
 
 Every deviation from the frozen plan and every fix during the analysis, in one line each.
 None changed a frozen file after the held-out runs began, except where stated.
+Items~\ref{dev:claimrule} and~\ref{dev:history} are parts of the frozen plan that did not run.
 
 \begin{small}
 \begin{longtable}{rp{0.88\linewidth}}
@@ -10,40 +17,42 @@ None changed a frozen file after the held-out runs began, except where stated.
 \# & deviation \\
 \midrule
 \endhead
-1 & Parallel-caller harness, out-of-memory fixes (two). Development run, 2026-10-15: each caller process held the whole set. Held-out run, 2026-10-16: the parent process cached decoded inputs of every call; fixed in place on every machine before any other machine reached a parallel-caller group, new SHA-256 in the freeze file (commit \texttt{daf54122}); the one affected group (Graviton4, agent calls) ran again in full. Memory only; timing code unchanged. \\
-2 & AMD: the BLIS NumPy arms were missing at the start of the held-out runs (a machine-name test in the setup script) and were added in place; they ran after the other arms of their groups, not interleaved. \\
-3 & Intel: MKL NumPy did not install from Intel's index and is left out. The development ``NumPy (MKL)'' arm had in fact used OpenBLAS (a mislabelled duplicate). \\
-4 & Repetitions: $R = \max(5, \text{noise rule}) = 5$; an early plan with $R = 3$ was corrected before any held-out run. \\
-5 & Mac and EPYC box: reduced sweep grid, 24 of 84 cells (decided before any held-out result was read). The Mac also holds 2 and the EPYC 4 further complete cells, reported; 6 Mac cells started before the decision have no job list and are left out. \\
-6 & Mac and EPYC box: all 8 BEIR busy-gap groups dropped for machine time (decided 2026-10-17 before any held-out result was read). BEIR busy-gap results come from the three cloud CPUs. \\
-7 & gcsn-ho: 6 query texts (7 calls) that also occur in gcsn-dev were removed before the freeze. \\
-8 & maxsim-cpu has no Linux AArch64 wheel: missing on Graviton4. \\
-9 & maxsim-cpu issue \#5 (zero padding) is caught by the padding fixture on AArch64; recorded as a known upstream defect, not a pass. \\
-10 & Kernel tuning (the AVX-512 block) used development data only, with a 3\% rule above the noise band and a bit-identity gate. The development runs used the kernel before this change. \\
-11 & The GenCodeSearchNet index of the engine was rebuilt from the paper commit (the old index had lost a file); the development MRR@10 gate passed (86.74\% with the old and the new addon, all 3,600 queries). \\
-12 & Mac: idle gate raised from 10\% to 15\% CPU use (desktop background load), logged. \\
-13 & The Intel replica failed once (two fixture checks raced after a double restart) and was relaunched; the AMD replica was relaunched for the BLIS fix. \\
-14 & Analysis fix: the per-machine summaries written during the runs did not use the frozen shortlist (a file-name mismatch); every table here was regenerated with it. \\
-15 & Three commits define the freeze: \texttt{a4317ba9} (frozen code), \texttt{ea84951f} (freeze file re-made after a replica naming fix), \texttt{daf54122} (item 1). After the numbers were final, one frozen file changed: the machine-name test in the setup script (\texttt{aws/bootstrap.sh}) now compares only the part of the name before the first hyphen, so that replica and rerun names match. The freeze file records the old and new SHA-256 (\texttt{800fa72b\ldots} and \texttt{46e4e509\ldots}); no result is affected. \\
-16 & Analysis fix: the frozen quality script keys an implementation by the arm name inside the result file, which drops the thread budget and the BLIS variant. Its quality numbers are unaffected for the kernel (all kernel result files of a set are bit-identical), but its latency points pool several configurations; the quality-per-budget analysis here recomputes them per result file. \\
-17 & Analysis fix: in closed-loop runs of the per-process parallel-caller executor, callers start up to 50\,ms before the recorded start; throughputs are corrected by 48.8--50\,ms (lower bound reported). Latencies need no correction. \\
-18 & The cloud instance metadata does not expose the physical host of shared-tenancy instances; the replica is shown to be a different instance in the same zone, not a different host. \\
-19 & The one-thread runs were not pinned to a core (the plan asked for pinning). \\
-20 & Analysis fix: the frozen summary script read only the first frozen configuration of each library and input type; the shortlist holds two. Every table here uses both and shows the faster one. This changed one headline result (Intel BEIR calls, PyTorch). \\
-21 & Analysis fix: the frozen summary script computes the execution spread per process from the mean of two rounds, while the point estimate takes the median of ten runs per call. The point estimate could fall outside its own spread. The spread here uses the point estimator itself, leaving out one process at a time. \\
-22 & Harness behaviour found in the analysis: the correctness check reads the scores of the untimed warm-up call of each run, not of the timed repetitions (Section~\ref{sec:method}). \\
-23 & Harness behaviour found in the analysis: in the parallel-caller harness, a configuration with a fixed thread count keeps it in every caller process, which oversubscribed the CPU in \nm{concf.oversub.n} rival runs (marked in Table~\ref{tab:concf}); the rerun caps it (Section~\ref{sec:conc}). \\
-24 & Harness behaviour found in the analysis: the per-arm maximum error skips NaN scores. NumKong returned NaN on some calls on Intel (Section~\ref{sec:correctness}); a separate scan counts them. \\
-25 & EPYC box: every planned group passed; the 4 SciFact busy-gap groups (and earlier the 4 NFCorpus ones) were skipped as decided. Its sweep holds \nm{sweep.epyc.cells} cells: the 24 planned plus 4 complete cells from before the cut. \\
-26 & Post-freeze rerun, planned in writing before it ran (\texttt{paper/analysis/rerun-plan.md}): the 8 BEIR sets with $k \in \{25, 100\}$ on two new instances of each cloud type (one per $k$), with the original held-out bundle and group lines (AMD without the BLIS arms). Section~\ref{sec:spread} reports it; no other number changed. \\
-27 & Post-freeze rerun of the parallel-caller groups on all five CPUs, planned in the same way, with a fixed harness (\texttt{rerun/concurrency2.py}): one common start for all callers, the thread count of a configuration capped at $\max(1, \lfloor\text{cores}/N\rfloor)$ per caller process, closed-loop runs of at least 3\,s and open-loop traces of about 3\,s, 3 repetitions, warm-up in both executors, BLIS arms left out. Section~\ref{sec:conc} reports it. The threads executor carries a thread setting from one configuration to the next of the same library, because one process runs them in turn. This affected two configurations (M3 Max PyTorch segment-reduce, EPYC NextPlaid with four threads); we left out the EPYC threads-executor run, and the M3 Max recheck (item 32) replaced the other. The open loop waits for each arrival time in a busy loop (in the threads executor, a Python thread next to the callers; in the procs executor, each caller process), so its latencies apply to this harness. The frozen harness has the same order and the same carry-over; the frozen runs are in Appendix~\ref{app:conc-frozen}. On Intel and AMD, the first rerun instances stopped before they uploaded their results; one new instance per type ran both workloads, and no result of the stopped instances is used. \\
-28 & Post-freeze smallest-call probe (\texttt{rerun/floor.py}, development calls only) on all five CPUs, planned in the same way (Section~\ref{sec:floor}). Graviton4 ran it on both rerun instances; the floor of every arm agreed within 11\% and its share of the median call within 0.6 percentage points, and Table~\ref{tab:floor} shows the second instance. \\
-29 & Post-freeze checks on the M3 Max, planned in the same way: the rivals on the original float32 vectors (\texttt{rerun/f32direct.py}, Section~\ref{sec:budget}) and ColBERTv2 documents at 300 tokens (\texttt{rerun/colbert300.py}, Section~\ref{sec:quality}). Neither changes a test result. \\
-30 & The M3 Max reruns (items 27--29) ran with the desktop session open; its background load was about one third of one core. \\
-31 & Post-freeze checks, descriptive, on the frozen code: int4 at 300 tokens for ColBERTv2 on the M3 Max (\texttt{rerun/int4\_300.py}, Section~\ref{sec:quality}); scores of parallel calls against the same calls alone on the M3 Max and the EPYC (\texttt{rerun/conc\_check.py}, Section~\ref{sec:conc}; eight configurations per CPU, 1 and 16 callers, both executors; errors against the float64 reference were also the same as alone, within the precision bound except for maxsim-cpu on AArch64 and NumKong); the stage shares of a search on the M3 Max (\texttt{rerun/pipeline.mjs}, Section~\ref{sec:pipeline}); and a synthetic NumKong sweep (\texttt{paper/analysis/numkong\_gap.py}, Section~\ref{sec:quality}). None changes a test result. \\
-32 & Post-freeze recheck of the M3 Max parallel callers with the same harness (\texttt{rerun/concurrency2.py}), because \sweet's throughput fell from run to run in item 27: each configuration in its own process, three passes in different orders, a pause and a quiet wait before each, the quiet limit raised to 18\% CPU use for the open desktop session. Before each configuration it paused for 45\,s and waited for 30\,s of low CPU use; CPU use at these checks was \nm{m3c.busy.lo}--\nm{m3c.busy.hi}\% of all cores, and macOS recorded no thermal or performance warning. It covers \sweet, both NumKong configurations, and NumPy and PyTorch, the best exact rivals on the M3 Max in item 27; it leaves out NextPlaid, never the best exact rival there, and maxsim-cpu, whose AArch64 build gives wrong scores on these calls. The outlier pass was the first run of the recheck, one minute after the study of Section~\ref{sec:pipeline} ended; \sweet's other passes varied by at most \nm{m3c.ours.agent.later.spread.max}\% on agent calls and \nm{m3c.ours.gcsn.spread.max}\% on GCSN calls, and we cannot say what slowed that run. It replaces the M3 Max values of item 27 (Section~\ref{sec:conc}). \\
-33 & Post-freeze check on the EPYC, after an external review (\texttt{rerun/nk\_harness.py}, development agent calls only): NumKong's native float32 arm and \sweet, each call timed after 1, 2, 5, 20, 50 and 200 untimed warm-up calls. The frozen \texttt{bench.py} rerun on the same calls gave the main-run values again. Adding back the main harness's other per-call steps (environment probe, reference work, freeing inputs) or one OpenBLAS thread did not change NumKong's time. The warm-up count alone explains the gap between the main run and the smallest-call probe (Section~\ref{sec:floor}). \\
-34 & Second post-freeze check on the EPYC, after the same review (\texttt{rerun/nk\_harness2.py}, development agent calls only): every arm at its frozen primary EPYC configuration under five protocols: the main one; all calls prepared first and timed once each, back to back, in both orders; the same after one untimed pass over all calls; and preparation followed by one timed call. It separates the idle gap during preparation from reused data (Section~\ref{sec:floor}). \\
+\dev{dev:concmem} & Parallel-caller harness, out-of-memory fixes (two). Development run, 2026-10-15: each caller process held the whole set. Held-out run, 2026-10-16: the parent process cached decoded inputs of every call; fixed in place on every machine before any other machine reached a parallel-caller group, new SHA-256 in the freeze file (commit \texttt{e7b23e6a}); the one affected group (Graviton4, Agent calls) ran again in full. Memory only; timing code unchanged. \\
+\dev{dev:blis} & AMD: the BLIS NumPy configurations were missing at the start of the held-out runs (a machine-name test in the setup script) and were added in place; they ran after the other configurations of their groups, not interleaved. \\
+\dev{dev:mkl} & Intel: the planned MKL NumPy configuration is missing; NumPy linked OpenBLAS on every Linux machine, and we did not test MKL (its build from Intel's package index did not install). The development ``NumPy (MKL)'' configuration had in fact used OpenBLAS (a mislabelled duplicate). \\
+\dev{dev:R} & Repetitions: the frozen value is $R = \max(5, \text{noise rule}) = 5$ on all machines (Appendix~\ref{app:machines}); a plan version before the freeze had $R = 3$, and no held-out run used it. \\
+\dev{dev:grid} & Mac and EPYC: reduced sweep grid, \nm{sweep.local.planned} of \nm{sweep.intel.cells} cells (decided before any held-out result was read). The Mac also holds \nm{sweep.m3max.extra} and the EPYC \nm{sweep.epyc.extra} further complete cells, reported; \nm{sweep.m3max.leftout} Mac cells started before the decision have no job list and are left out. \\
+\dev{dev:beirgap} & Mac and EPYC: the 8 BEIR busy-gap groups did not run (decided 2026-10-17, before any held-out result was read, to fit the machine time). BEIR busy-gap results come from the three cloud CPUs. \\
+\dev{dev:overlap} & CodeSearchNet: \nm{overlap.gcsn.texts} query texts (\nm{overlap.gcsn.calls} calls) that also occur in the development split were removed before the freeze. \\
+\dev{dev:aarch64} & maxsim-cpu has no Linux AArch64 wheel: missing on Graviton4. \\
+\dev{dev:issue5} & maxsim-cpu issue \#5 (zero padding) is caught by the padding fixture on AArch64; recorded as a known upstream defect, not a pass. \\
+\dev{dev:tuning} & Kernel tuning (the AVX-512 block) used development data only, with a 3\% rule above the noise band and a bit-identity gate. The development runs used the kernel before this change. A second candidate (a thread-count rule by call size) failed the same rule and was not adopted. \\
+\dev{dev:gcsnindex} & The CodeSearchNet index of the engine was rebuilt from the paper commit (the old index had lost a file); the development MRR@10 gate passed (\nm{mrr.gcsn.dev}\% with the old and the new addon, all \nm{mrr.gcsn.dev.queries} queries). \\
+\dev{dev:macgate} & Mac: idle gate raised from 10\% to 15\% CPU use (desktop background load), logged. \\
+\dev{dev:relaunch} & The Intel replica failed once (two fixture checks raced after a double restart) and was relaunched; the AMD replica was relaunched for the BLIS fix. \\
+\dev{dev:shortlistfix} & Analysis fix: the per-machine summaries written during the runs did not use the frozen shortlist (a file-name mismatch); every table here was regenerated with it. \\
+\dev{dev:commits} & Three commits define the freeze: \texttt{b0469b52} (frozen code), \texttt{579a94af} (the freeze file as written again after a fix of the replica names; the held-out bundle came from it), \texttt{e7b23e6a} (item~\ref{dev:concmem}). After the numbers were final, one frozen file changed: the machine-name test in the setup script (\texttt{aws/bootstrap.sh}) now compares only the part of the name before the first hyphen, so that replica and rerun names match. The freeze file records the old and new SHA-256 (\texttt{800fa72b\ldots} and \texttt{46e4e509\ldots}); no result is affected. \\
+\dev{dev:qualitykey} & Analysis fix: the frozen quality script keys an implementation by the configuration name inside the result file, which drops the thread budget and the BLIS variant. Its quality numbers are unaffected for the kernel (all kernel result files of a set are bit-identical), but its latency points pool several configurations; the quality-per-budget analysis here recomputes them per result file. \\
+\dev{dev:conccorr} & Analysis fix: in closed-loop runs of the per-process parallel-caller executor, callers start up to 50\,ms before the recorded start; throughputs are corrected by 48.8--50\,ms (lower bound reported). Latencies need no correction. \\
+\dev{dev:hosts} & The cloud instance metadata does not expose the physical host of shared-tenancy instances; the replica is shown to be a different instance in the same zone, not a different host. \\
+\dev{dev:pinning} & The one-thread runs were not pinned to a core (the plan asked for pinning). \\
+\dev{dev:twoconfigs} & Analysis fix: the frozen summary script read only the first frozen configuration of each library and input type; the shortlist holds two. Every table here uses both and shows the faster one. This changed one headline result (Intel BEIR calls, PyTorch). \\
+\dev{dev:spread} & Analysis fix: the frozen summary script computes the execution spread per process from the mean of two rounds, while the point estimate takes the median of ten runs per call. The point estimate could fall outside its own spread. The spread here uses the point estimator itself, leaving out one process at a time. \\
+\dev{dev:checkwarmup} & Harness behaviour found in the analysis: the correctness check reads the scores of the untimed warm-up call of each run, not of the timed repetitions (Section~\ref{sec:protocol}). \\
+\dev{dev:oversub} & Harness behaviour found in the analysis: in the parallel-caller harness, a configuration with a fixed thread count keeps it in every caller process, which oversubscribed the CPU in \nm{concf.oversub.n} library runs (marked in Table~\ref{tab:concf}); the rerun caps it (Appendix~\ref{app:conc}). \\
+\dev{dev:nanskip} & Harness behaviour found in the analysis: the per-configuration maximum error skips NaN scores. NumKong returned NaN on some calls on Intel (Section~\ref{sec:defects}); a separate scan counts them. \\
+\dev{dev:epycgroups} & EPYC: every planned group passed; the 4 SciFact busy-gap groups (and earlier the 4 NFCorpus ones) were skipped as decided. Its sweep holds \nm{sweep.epyc.cells} cells: the \nm{sweep.local.planned} planned plus \nm{sweep.epyc.extra} complete cells from before the cut. \\
+\dev{dev:rerunbeir} & Post-freeze rerun, planned in writing before it ran (\texttt{paper/analysis/rerun-plan.md}): the 8 BEIR sets with $k \in \{25, 100\}$ on two new instances of each cloud type (one per $k$), with the original held-out bundle and group lines (AMD without the BLIS configurations). Appendix~\ref{app:robust} reports it; no other number changed. \\
+\dev{dev:rerunconc} & Post-freeze rerun of the parallel-caller groups on all five CPUs, planned in the same way, with a fixed harness (\texttt{rerun/concurrency2.py}): one common start for all callers, the thread count of a configuration capped at $\max(1, \lfloor\text{cores}/N\rfloor)$ per caller process, closed-loop runs of at least 3\,s and open-loop traces of about 3\,s, 3 repetitions, warm-up in both executors, BLIS configurations left out. Appendix~\ref{app:conc} reports it. The threads executor carries a thread setting from one configuration to the next of the same library, because one process runs them in turn. This affected two configurations (M3 Max PyTorch segment-reduce, EPYC NextPlaid with four threads); we left out the EPYC threads-executor run, and the M3 Max recheck (item~\ref{dev:m3recheck}) replaced the other. The open loop waits for each arrival time in a busy loop (in the threads executor, a Python thread next to the callers; in the procs executor, each caller process), so its latencies apply to this harness. The frozen harness has the same order and the same carry-over; Appendix~\ref{app:conc-frozen} keeps the frozen runs. On Intel and AMD, the first rerun instances stopped before they uploaded their results; one new instance per type ran both workloads, and no result of the stopped instances is used. \\
+\dev{dev:floor} & Post-freeze smallest-call probe (\texttt{rerun/floor.py}, development calls only) on all five CPUs, planned in the same way (Appendix~\ref{app:floor}). Graviton4 ran it on both rerun instances; the floor of every configuration agreed within \nm{floor.arm.inst.floordiff}\% and its share of the median call within \nm{floor.arm.inst.sharediff} percentage points, and Table~\ref{tab:floor} shows the second instance. \\
+\dev{dev:m3checks} & Post-freeze checks on the M3 Max, planned in the same way: the libraries on the original float32 vectors (\texttt{rerun/f32direct.py}, Section~\ref{sec:margins}) and ColBERTv2 documents at 300 tokens (\texttt{rerun/colbert300.py}, Appendix~\ref{app:doclen}). NumPy and PyTorch scored the original float32 vectors and the int4-decoded vectors of the four $k = \nm{f32d.k}$ sets, in alternating order. Neither changes a test result. \\
+\dev{dev:m3desktop} & The M3 Max reruns (items~\ref{dev:rerunconc}--\ref{dev:m3checks}) ran with the desktop session open; its background load was about one third of one core. \\
+\dev{dev:postchecks} & Post-freeze checks, descriptive, on the frozen code: int4 at 300 tokens for ColBERTv2 on the M3 Max (\texttt{rerun/int4\_300.py}, Appendix~\ref{app:doclen}); scores of parallel calls against the same calls alone on the M3 Max and the EPYC (\texttt{rerun/conc\_check.py}, Appendix~\ref{app:conc}; \nm{cc.arms.percpu} configurations per CPU, 1 and 16 callers, both executors; errors against the float64 reference were also the same as alone, within the precision bound except for maxsim-cpu on AArch64 and NumKong); the stage shares of a search on the M3 Max (\texttt{rerun/pipeline.mjs}, Appendix~\ref{app:product}); and a synthetic NumKong sweep (\texttt{paper/analysis/numkong\_gap.py}, Section~\ref{sec:margins}). None changes a test result. \\
+\dev{dev:m3recheck} & Post-freeze recheck of the M3 Max parallel callers with the same harness (\texttt{rerun/concurrency2.py}), because the throughput of our kernel fell from run to run in item~\ref{dev:rerunconc}: each configuration in its own process, three passes in different orders, a pause and a quiet wait before each, the quiet limit raised to 18\% CPU use for the open desktop session. Before each configuration it paused for 45\,s and waited for 30\,s of low CPU use; CPU use at these checks was \nm{m3c.busy.lo}--\nm{m3c.busy.hi}\% of all cores, and macOS recorded no thermal or performance warning. It covers our kernel, both NumKong configurations, and NumPy and PyTorch, the best exact libraries on the M3 Max in item~\ref{dev:rerunconc}; it leaves out NextPlaid, never the best exact library there, and maxsim-cpu, whose AArch64 build gives wrong scores on these calls. The outlier pass was the first run of the recheck, one minute after the study of Appendix~\ref{app:product} ended; the other passes of our kernel varied by at most \nm{m3c.ours.agent.later.spread.max}\% on Agent calls and \nm{m3c.ours.gcsn.spread.max}\% on CodeSearchNet calls, and the cause of the slow run is not established. It replaces the M3 Max values of item~\ref{dev:rerunconc} (Appendix~\ref{app:conc}). \\
+\dev{dev:nkharness} & Post-freeze check on the EPYC, after an external review (\texttt{rerun/nk\_harness.py}, development Agent calls only): NumKong's native float32 configuration and our kernel, each call timed after 1, 2, 5, 20, 50 and 200 untimed warm-up calls. The frozen \texttt{bench.py} rerun on the same calls gave the main-run values again. Adding back the main harness's other per-call steps (environment probe, reference work, freeing inputs) or one OpenBLAS thread did not change NumKong's time. The warm-up count alone explains the gap between the main run and the smallest-call probe (Appendix~\ref{app:floor}). \\
+\dev{dev:nkharness2} & Second post-freeze check on the EPYC, after the same review (\texttt{rerun/nk\_harness2.py}, development Agent calls only): every configuration at its frozen primary EPYC configuration under five protocols: the main one; all calls prepared first and timed once each, back to back, in both orders; the same after one untimed pass over all calls; and preparation followed by one timed call. It separates the idle gap during preparation from reused data (Appendix~\ref{app:floor}). \\
+\dev{dev:claimrule} & Frozen rule for a stronger claim, not applied. The freeze file holds: ``Use the stronger claim only if all hold: (a) at 14 query tokens, pool 25, 366 doc tokens per candidate, the fixed share f/t of the fastest rival is $>$ 50\% on at least 4 of 5 CPUs; (b) the cost model predicts the measured winner on $\geq$ 80\% of held-out sweep cells; (c) it beats the constant-winner baseline by $\geq$ 10 percentage points on held-out cells. Otherwise the narrow claim.'' The shape in (a) is the median Agent call of the development data. The rule needs stage variants of the kernel and a fitted cost model, which did not exist at the freeze, so the rule could not apply and the paper makes the narrow claim. The smallest-call probe (item~\ref{dev:floor}, Appendix~\ref{app:floor}) is a probe of the smallest call, not the decomposition that the rule needs. \\
+\dev{dev:history} & Version-history study, not run. The frozen plan listed an optional study of older kernel versions; it did not run, and the paper attributes no speed difference to a kernel version. \\
 \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: no number
@@ -53,11 +62,11 @@ None changed a frozen file after the held-out runs began, except where stated.
 \label{app:data}
 
 \begin{itemize}
-\item \textbf{Agent sets}: embeddings of code chunks from 11 repositories under MIT or Apache-2.0 (composer, dgraph, drogon, GRDB.swift, jj, Ocelot, okhttp, sequel, tortoise-orm, typedoc, zipkin) and of agent queries. Released under CC-BY-4.0 with an attribution file. Query texts are not released (they may quote code).
+\item \textbf{Agent sets}: embeddings of code chunks from \nm{agent.repos.n} repositories under MIT or Apache-2.0 (composer, dgraph, drogon, GRDB.swift, jj, Ocelot, okhttp, sequel, tortoise-orm, typedoc, zipkin) and of agent queries. Released under CC-BY-4.0 with an attribution file. Query texts are not released (they may quote code).
 \item \textbf{SciFact}: corpus ODC-By 1.0, claims CC-BY-4.0; embeddings, BM25 lists and identifiers released with attribution.
 \item \textbf{NFCorpus}: ``free to use for academic purposes''; no redistribution statement. Released as identifiers, BM25 lists and the rebuild script only.
-\item \textbf{GenCodeSearchNet}: CodeSearchNet functions carry per-repository licences that the dataset does not list. Released as identifiers and the rebuild script only.
-\item \textbf{FiQA-2018}: non-commercial use only; not built.
+\item \textbf{CodeSearchNet} (the six-language subset of the CodeSearchNet test splits, called GCSN in our code): CodeSearchNet functions carry per-repository licences that the dataset does not list. Released as identifiers and the rebuild script only.
+\item \textbf{FiQA-2018}: non-commercial use only. It was planned but not built, because we could not release derived data.
 \item \textbf{Models}: answerai-colbert-small-v1 (Apache-2.0) and ColBERTv2 (MIT); exact revisions are in the release manifest.
 \end{itemize}
 
@@ -65,6 +74,7 @@ None changed a frozen file after the held-out runs began, except where stated.
 \label{app:threats}
 
 The table lists the threats to validity that we identified before any held-out run, and how the protocol addresses each one.
+Section~\ref{sec:limits} groups the limitations that remain.
 
 \begin{small}
 \begin{longtable}{p{0.45\linewidth}p{0.48\linewidth}}
@@ -72,32 +82,32 @@ The table lists the threats to validity that we identified before any held-out r
 threat & how the protocol addresses it \\
 \midrule
 \endhead
-Rivals compute different scores (normalization, epsilon, clamp, precision) & Four contracts, two float64 references per rival, contract effects measured apart (Section~\ref{sec:contracts}, Table~\ref{tab:contract-effects}) \\
-Results seen before development ended; checks after held-out & One freeze before held-out runs; BEIR fresh; other sets labelled previously examined (Section~\ref{sec:freeze}) \\
-Stale or skipped results; failures reported as done; unpinned dependencies & Job keys over set, arm, binary, options and instance; completeness check before any table; failure tests; lock files \\
-Speed does not show that fixed costs dominate & Narrow claim; frozen claim rule not applicable without a decomposition (Section~\ref{sec:limits}) \\
-Missing rivals; per-document Python calls & NextPlaid added; NumKong and NextPlaid looped natively; maxsim-lut discussed \\
+Libraries compute different scores (normalization, epsilon, clamp, precision) & Four contracts, two float64 references per library, contract effects measured apart (Section~\ref{sec:contracts}, Table~\ref{tab:contract-effects}) \\
+Results seen before development ended; checks after held-out & One freeze before held-out runs; BEIR fresh; other sets labelled previously examined (Section~\ref{sec:protocol}) \\
+Stale or skipped results; failures reported as done; unpinned dependencies & Job keys over set, configuration, binary, options and instance; completeness check before any table; failure tests; lock files \\
+Speed does not show that fixed costs dominate & Narrow claim; frozen claim rule not applicable without a decomposition (item~\ref{dev:claimrule}) \\
+Missing libraries; per-document Python calls & NextPlaid added; NumKong and NextPlaid looped natively; maxsim-lut discussed \\
 Two rounds cannot resolve small effects; no provenance; configuration chosen on reported calls & $R = 5$ processes $\times$ 2 rounds, noise band per machine, provenance per call, frozen shortlist from development data \\
 No quality margin; effects mixed; p50 is not a deadline & $\delta$ fixed before the freeze, effects separated, per-request p95/p99 from every timing \\
-A version-by-version study cannot attribute speed & Not run; no attribution claimed \\
-Physical cores on c8a; ``bytes read'' not measured; 8$\times$ storage claim & Cores and threads per machine; ``storage bytes''; $6.7\times$ \\
-Unique calls; overlap between splits; ``cold'' naming; closed loop is not service latency & Stated in Section~\ref{sec:workload}; overlap removed; ``pool-parked''; open-loop runs at common rates \\
+A version-by-version study cannot attribute speed & Not run; no attribution claimed (item~\ref{dev:history}) \\
+Physical cores on c8a; ``bytes read'' not measured; 8$\times$ storage claim & Cores and threads per machine; ``storage bytes''; \nm{store.ratio}$\times$ \\
+Unique calls; overlap between splits; ``cold'' naming; closed loop is not service latency & Stated in Section~\ref{sec:workload}; overlap removed; ``after a 5\,ms busy gap''; open-loop runs at common rates \\
 Contract C clamp, epsilon and precision unclear & Defined from NumKong's source (Table~\ref{tab:contracts}) \\
 No independent fixtures & Hand-built fixtures with plain-Python expected values \\
-Wake-up probe and ``unexplained remainder'' & Decomposition not run; post-freeze timing of the smallest call only (Section~\ref{sec:floor}) \\
+Wake-up probe and ``unexplained remainder'' & Decomposition not run; post-freeze timing of the smallest call only (Appendix~\ref{app:floor}) \\
 No constant-winner baseline for a cost model & Part of the frozen claim rule; not reached \\
-p95 of per-call medians is not a tail; per-arm rates are not equal traffic & Per-request percentiles; common absolute open-loop rates \\
+p95 of per-call medians is not a tail; per-configuration rates are not equal traffic & Per-request percentiles; common absolute open-loop rates \\
 Non-inferiority on the kernel's actual scores; $\delta$ absolute & K $-$ F primary, absolute $\delta$, relative loss shown \\
 Validate on all five machines & Fixtures and development runs on all five machines before the freeze \\
 Sets seen before the freeze stay previously examined on new CPUs & Labelled on every table \\
-Failure handling untested & Harness failure tests (interrupted output, missing calls, failed arm, changed identity, resume) \\
-Optional items must stay optional & Decomposition and version study not run, stated \\
+Failure handling untested & Harness failure tests (interrupted output, missing calls, failed configuration, changed identity, resume) \\
+Optional items must stay optional & Decomposition and version study not run, stated (items~\ref{dev:claimrule} and~\ref{dev:history}) \\
 \bottomrule
 \end{longtable}
 \addtocounter{table}{-1}% uncaptioned longtable: no number
 \end{small}
 
-\section{Terms and arm names}
+\section{Terms and configuration names}
 \label{app:terms}
 
 \begin{small}
@@ -106,22 +116,24 @@ Optional items must stay optional & Decomposition and version study not run, sta
 term & meaning \\
 \midrule
 \endhead
-arm & one implementation in one configuration (library, API variant, input type, thread budget) \\
-exact rival & an implementation that computes the maximum exactly for its own contract and its own inputs; the input type (float32, bfloat16, float16) is given separately \\
-agent / GCSN / BEIR / sweep & the held-out sets agent-ho, gcsn-ho, the 20 BEIR sets, and sweep-ho (Section~\ref{sec:workload}) \\
-previously examined & held out from development, but aggregate results were seen before the freeze \\
+configuration & one implementation in one setting (library, API variant, input type, thread budget); the frozen scripts call it an ``arm'' \\
+exact library & an implementation that computes the maximum exactly for its own contract and its own inputs; the input type (float32, bfloat16, float16) is given separately \\
+Agent / CodeSearchNet / BEIR / Size sweep & the held-out sets of Section~\ref{sec:workload}; the release names them \texttt{agent-ho}, \texttt{gcsn-ho}, the 20 BEIR sets and \texttt{sweep-ho} \\
+development sets & the development splits of the same sources (\texttt{agent-dev}, \texttt{gcsn-dev}, \texttt{sweep-dev} in the release) \\
+previously examined (\pe) & held out from development, but aggregate results were seen before the freeze \\
+post hoc (\ph) & an analysis or check added after the freeze; none changes a frozen test result \\
 F, F+c, Q+c, K & float32 vectors in float64 without and with clamp; int4 decoded in float64 under contract S; the kernel's recorded scores \\
 C-b, C-a & contract C on float64-decoded int4 data; on NumKong's own float32 inputs \\
 top-1 = S & share of calls whose top-ranked document equals that of the contract-S reference \\
-pool-parked (5\,ms busy gap) & the main thread spins 5\,ms before each call, so worker pools have parked \\
+after a 5\,ms busy gap & the main thread spins 5\,ms before each call, so worker pools that park after a short wait have parked (the frozen scripts call this mode ``pool-parked'') \\
 NumPy & one matrix product over all candidates, then a per-document maximum (``transposed'': the same with the product transposed) \\
 PyTorch padded bmm / padded flat & candidates padded to the longest document, then a batched or a flat matrix product \\
-PyTorch colbert-ai packed & colbert-ai's packed matrix product and its C++ segmented maximum \\
+PyTorch colbert-ai packed & colbert-ai's packed matrix product and its C++ segmented maximum (its vendored C++ file) \\
 PyTorch segment-reduce & a flat product, then \texttt{torch.segment\_reduce} \\
-PyLate & PyLate's \texttt{colbert\_scores} on its CPU path \\
+PyLate & PyLate's \texttt{colbert\_scores} \nm{ver.pylate} on its CPU path, re-implemented line by line; no PyLate configuration was shortlisted on any CPU \\
 maxsim-cpu list / 3D & maxsim-cpu's ragged-list API / padded 3D API \\
 NumKong / NumKong (Python) & NumKong's C kernel looped in Rust / called per document from Python \\
-int4-self & the rival decodes the int4 storage with NumPy array code inside its timed call \\
+int4-self & the library decodes the int4 storage with NumPy array code inside its timed call \\
 BLIS & NumPy built on BLIS instead of OpenBLAS (AMD only) \\
 $n$ thr. & a fixed thread count of $n$ \\
 \bottomrule
@@ -129,18 +141,130 @@ $n$ thr. & a fixed thread count of $n$ \\
 \addtocounter{table}{-1}% uncaptioned longtable: no number
 \end{small}
 
-\section{Robustness of the warm ratios}
+\section{Machines and software}
+\label{app:machines}
+
+Table~\ref{tab:machines} lists the five CPUs.
+The three cloud types are AWS EC2 on-demand instances in us-east-1.
+Each held-out set ran whole on one instance; four instances per type shared the sets.
+A fifth instance per type (the replica) repeated the Agent and CodeSearchNet sets.
+The EPYC is a dedicated-vCPU virtual machine at Hetzner.
+The Linux machines report no frequency governor, so the hypervisor controls frequency, and no configuration was pinned to a core.
+The cloud machines used Python~\nm{ver.python.cloud} and Rust~\nm{ver.rust.cloud}, and the Mac and the EPYC used Python~\nm{ver.python.local}; the result files of the Mac and the EPYC do not record the Rust version.
+All five CPUs used NumPy~\nm{ver.numpy}, PyTorch~\nm{ver.torch} (the CPU build on Linux) and Node.js~\nm{ver.node}; on Linux, NumPy linked OpenBLAS~\nm{ver.openblas.numpy}, and on the Mac it used Apple Accelerate.
+One AMD variant used NumPy on BLIS~\nm{ver.blis}, and the Rust loops of NextPlaid and NumKong linked the system OpenBLAS (\nm{ver.openblas.sys.intelamd} on Intel and AMD, \nm{ver.openblas.sys.epyc} on the EPYC).
+Lock files pin every Python and Rust dependency per platform.
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{Five CPUs, three in a public cloud.} Physical cores $\times$ hardware threads per core. ``Jobs'': held-out result files (one configuration, one set group, one round, one process repetition) that passed the completeness check; the replica in parentheses.}
+\label{tab:machines}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llllr}
+\toprule
+name & CPU & cores $\times$ threads & vector units & jobs \\
+\midrule
+Intel & Xeon 6 6975P-C (Granite Rapids), \nm{hw.intel.instance} & $\nm{hw.intel.cores}\times\nm{hw.intel.tpc}$ & AVX-512, AMX & \nm{count.intel} (\nm{count.intel-replica}) \\
+AMD & EPYC 9R45 (Zen 5), \nm{hw.amd.instance} & $\nm{hw.amd.cores}\times\nm{hw.amd.tpc}$ & AVX-512 & \nm{count.amd} (\nm{count.amd-replica}) \\
+Graviton4 & Neoverse V2, \nm{hw.arm.instance} & $\nm{hw.arm.cores}\times\nm{hw.arm.tpc}$ & NEON, SVE2 & \nm{count.arm} (\nm{count.arm-replica}) \\
+M3 Max & Apple M3 Max, macOS \nm{ver.macos} & \nm{hw.m3max.cores} P + \nm{hw.m3max.second} E & NEON (+ AMX via Accelerate) & \nm{count.m3max} \\
+EPYC & AMD EPYC 7003 (Milan, Zen 3), Hetzner CCX33 & $\nm{hw.epyc.cores}\times\nm{hw.epyc.second}$ & AVX2 & \nm{count.epyc} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Timing details.}
+Library thread pools keep spinning after a call (OpenBLAS for up to about 100\,ms) and would slow the next configuration, so before each configuration the runner waits until machine CPU use, sampled over one second, is below the idle gate.
+``Warm'' names the protocol of Section~\ref{sec:protocol} only; it does not show that every configuration has reached its speed under sustained load, and Appendix~\ref{app:floor} found one configuration that had not.
+The busy-gap mode uses 3 timed repetitions per call.
+The timed repetitions repeat the computation of the checked warm-up call on the same inputs and are not checked again.
+``Per-request p95/p99'' pools all individual timings and is the only tail statistic we report.
+The parallel-caller runs follow their own scheme (Appendix~\ref{app:conc}).
+
+\paragraph{Noise check and $R$.}
+On development data, an A/A run (the same build as two configurations, 5 process repetitions) gave per machine the coefficient of variation $cv$ of the set-level geometric mean.
+The noise band $n = \max(1\%, 2\,cv)$ was: Intel \nm{noise.intel}\%, AMD \nm{noise.amd}\%, Graviton4 \nm{noise.arm}\%, M3 Max \nm{noise.m3max}\%, EPYC \nm{noise.epyc}\%.
+The rule $R = \operatorname{clamp}(\lceil (cv/0.01)^2\rceil, 3, 8)$ gave \nm{noise.R.min} or \nm{noise.R.max}, and the frozen value $R = \max(5, \text{noise rule})$ is 5 on all machines (item~\ref{dev:R}).
+
+\paragraph{Freeze.}
+Three commits define the freeze: \texttt{b0469b52} (the frozen code), \texttt{579a94af} (the freeze file from which the held-out bundle came) and \texttt{e7b23e6a} (a memory fix in the parallel-caller harness with its new freeze entry, applied to every machine before any reached a parallel-caller group; item~\ref{dev:commits}).
+These are the commit identifiers of the public repository after a rewrite of its history on 4 November 2026, which kept every file tree and commit time; at the time of the runs the three commits were \texttt{a4317ba9}, \texttt{ea84951f} and \texttt{daf54122}, and the freeze file names the first of them.
+A script checks the SHA-256 of every frozen file before use.
+The freeze file hashes the Agent and CodeSearchNet sets directly; the BEIR and sweep sets are fixed by their build scripts, seed and release manifest.
+The last kernel change (the AVX-512 block) was kept on development data under a pre-set rule: at least 3\% faster and above the noise band in two rounds on the target machine, no slowdown above the band elsewhere, and bit-identical scores (item~\ref{dev:tuning}).
+
+\paragraph{Reproduction details.}
+The freeze file (\texttt{FREEZE.json}) holds the SHA-256 of every frozen file, the shortlists, $R$, $\delta$, the primary tests, the parallel-caller rates and the claim rule, and \texttt{freeze\_check.py} verifies them.
+The frozen BEIR build script records each model's revision in its manifest but does not pass it to the download; the post-freeze wrapper \texttt{rerun/beir\_prep\_pinned.py} pins the download to the revisions of the manifest and then runs the frozen script unchanged.
+The analysis code written after the freeze is in \texttt{paper/analysis}; one command per file rebuilds every table, figure and number of this paper (\texttt{paper/README.md}), and \texttt{RESULTS-paper.md} lists each number with its source file.
+In the data release, cloud instance identifiers are replaced by neutral host labels; each scrubbed file carries its own SHA-256, and the job keys stored inside the files then no longer match a recomputed key.
+
+\section{Replay format and call shapes}
+\label{app:replay}
+
+A set is a folder with one JSON index line per call (query length, dimension, and per candidate its token count and byte size) and one binary file per call.
+The binary file holds the raw float32 query tokens and, per candidate, the int4 nibbles (low nibble first), a float32 minimum and scale per token, and the float32 norm of each token before quantization.
+A token decodes as $\hat d = \text{nibble}\cdot s + m$.
+A provenance file gives, per call, the source repository or dataset, the query identifier and a hash of the normalized query text.
+The int4 encoding is the production quantizer of sweet-search: per token, $s = (\max - \min)/15$ in float64, rounding half up, and $m$ and $s$ stored as float32.
+Our Python copy of it is byte-identical to the JavaScript original on a test of random tokens.
+Token rotation (a Walsh--Hadamard transform that the engine supports) is off in production and in every set here.
+The capture commands (\texttt{extract-calls.py}, \texttt{run-capture.sh}), the question split and the set manifests are in the release.
+Table~\ref{tab:workload-full} gives the full percentiles behind Table~\ref{tab:workload}.
+
+\paragraph{Workload details.}
+The Agent repositories carry permissive licences (Appendix~\ref{app:data}).
+The development sets use the same repositories, and so the same indexed documents, with other questions; only the queries are new.
+A search call counts as unique by its key of repository, tool and arguments.
+SciFact has \nm{beir.scifact.queries} test queries and \nm{beir.scifact.docs} documents, of which \nm{beir.scifact.docs.encoded} give tokens; NFCorpus has \nm{beir.nfcorpus.queries} test queries and \nm{beir.nfcorpus.docs} documents, of which \nm{beir.nfcorpus.docs.encoded} give tokens.
+Queries keep the models' default length of 32 tokens with query expansion, and BM25 uses English stopwords.
+The development sets hold \nm{dev.agent.calls} Agent calls, \nm{dev.gcsn.calls} CodeSearchNet calls and \nm{dev.sweep.calls} sweep calls.
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{Call shapes, full percentiles.} Unique calls of the held-out sets (duplicates removed, so not a request-frequency distribution). Query tokens p10/p50/p90; pool = candidates per call p10/p50/p90/max; document tokens per candidate p10/p50/p90; stored document tokens per call p50/p90/max. \pe: previously examined.}
+\label{tab:workload-full}
+\begin{tabular}{lrrrrr}
+\toprule
+set & calls & query tokens & pool & doc tokens / cand. & doc tokens / call \\
+\midrule
+\inputtable{tables/workload.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Adding an implementation.}
+A configuration is a Python function that receives one call (query, candidates in the replay format) and returns one score per candidate, plus a contract name.
+The harness times it, checks it against the reference of its contract and writes the same records as for every other configuration.
+A small example, \texttt{examples/quickstart.py}, builds a synthetic replay set (or reads a given one), runs three configurations and checks each against its contract; on the M3 Max it took about 4\,s for 50 calls, after the dependencies are installed. \texttt{examples/ADDING\_AN\_IMPLEMENTATION.md} shows how to add a configuration in a fork.
+
+\section{Robustness of the warm ratios and instance-to-instance spread}
 \label{app:robust}
+
+\paragraph{Clusters.}
+The workload interval resamples repositories for Agent calls.
+The \nm{agent.repos.n} repositories hold \nm{agent.repos.min} to \nm{agent.repos.max} calls each, and five of them hold \nm{agent.repos.top5}\% of all calls, so the effective number of clusters is about \nm{agent.repos.eff}.
+With so few clusters a percentile bootstrap can be too narrow, so Table~\ref{tab:robust} also gives the per-repository range and the leave-one-repository-out range.
+
+\paragraph{Leave-one-process-out range.}
+This range is the range of the ratio when one of the five process repetitions is left out, with the same median-of-runs estimator; it shows how much one process changes the result, and it is not a calibrated interval.
+It is narrow, because each estimate shares 8 of 10 runs.
+The ratio fell outside the range of the five single-process estimates (each the mean of its 2 rounds) in \nm{spread.outside.n} of \nm{spread.rows.n} warm rows, because the median of 10 runs drops slow outlier runs that a mean of 2 keeps.
+The rule for ``faster'' (Section~\ref{sec:protocol}) therefore also requires all five single-process estimates below 1.
+
+\paragraph{Total-time ratio.}
+Beside the geometric mean we computed the total-time ratio (sum of library times over sum of our kernel's times), which weights large calls more.
+For no exact library with float32 inputs does it fall on the other side of 1; for \nm{totalflip.n} BEIR rows with other input types it does: \nm{totalflip.list} (Section~\ref{sec:others}).
 
 \begin{small}
 \begin{longtable}{lllrrrr}
-\caption{Warm ratios of the exact rivals with float32 inputs: geometric mean, total-time ratio (sum of rival times over sum of \sweet times), and for agent calls the range over the 11 repositories and the range of the leave-one-repository-out estimates.}\label{tab:robust}\\
+\caption{\textbf{The warm ratios hold under other weightings.} Warm ratios of the exact libraries with float32 inputs: geometric mean, total-time ratio (sum of library times over sum of our kernel's times), and for Agent calls the range over the \nm{agent.repos.n} repositories and the range of the leave-one-repository-out estimates. Above 1: our kernel faster. \pe: previously examined.}\label{tab:robust}\\
 \toprule
-CPU & set & rival & geometric mean & total time & per repository & leave one out \\
+CPU & set & library & geometric mean & total time & per repository & leave one out \\
 \midrule
 \endfirsthead
 \toprule
-CPU & set & rival & geometric mean & total time & per repository & leave one out \\
+CPU & set & library & geometric mean & total time & per repository & leave one out \\
 \midrule
 \endhead
 \inputtable{tables/robust.tex}
@@ -148,71 +272,300 @@ CPU & set & rival & geometric mean & total time & per repository & leave one out
 \end{longtable}
 \end{small}
 
-\section{Frozen parallel-caller runs}
-\label{app:conc-frozen}
+\paragraph{Instance-to-instance spread.}
+A replica instance of each cloud type repeated the Agent and CodeSearchNet sets.
+Across \nm{replica.n} library ratios, the ratio on the replica differed from the first instance by a median of \nm{replica.median}\% and at most \nm{replica.maxabs}\%.
+No ratio changed sides of 1 (Table~\ref{tab:replica}).
+The kernel's own geometric-mean latency differed by at most \nm{replica.oursmax}\%.
+Each replica was a different instance in the same availability zone; the physical hosts are not known (item~\ref{dev:hosts}).
+After the freeze, two new instances of each cloud type repeated the BEIR sets: one ran the sets with $k = 100$, the other the sets with $k = 25$ (item~\ref{dev:rerunbeir}).
+Across \nm{rbeir.n} frozen library configurations, the ratio on the new instances differed by a median of \nm{rbeir.median}\% and at most \nm{rbeir.max}\%.
+Of these ratios, \nm{rbeir.flips} changed sides of 1.
+The kernel's own geometric-mean latency differed by at most \nm{rbeir.oursmax}\%, and its scores were bit-identical to the first run.
+The sweep sets have no replica, and the M3 Max and the EPYC are single machines, so differences smaller than the largest replica difference (\nm{replica.maxabs}\%) there, such as M3 Max BEIR NumKong (\nm{warm.m3max.beir.numkong.best}), may not repeat on another machine.
 
-This appendix keeps the parallel-caller results of the frozen harness. They had four defects: callers of the per-process executor started up to 50\,ms before the recorded start; a fixed thread count in a configuration overrode the per-process budget; the harness ignored the BLIS environment; and every configuration ran once for 20 to 500\,ms, with a different warm-up in the two executors. Section~\ref{sec:conc} reports the rerun with these defects fixed.
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{A second instance moves ratios by a median of \nm{replica.median}\%.} Absolute relative difference of each frozen library ratio between the first and the replica instance (median and maximum, \%), and the change of our kernel's geometric-mean latency. \pe: previously examined.}
+\label{tab:replica}
+\begin{tabular}{llrrrr}
+\toprule
+CPU & set & ratios & median \% & max \% & kernel latency \% \\
+\midrule
+\inputtable{tables/replica.tex}
+\bottomrule
+\end{tabular}
+\end{table}
 
+\section{Smallest-call probe and the warm-up effect\ph}
+\label{app:floor}
+
+\paragraph{Smallest call.}
+For the exact libraries, the smallest possible call took \nm{range.floor.exact.min}--\nm{range.floor.exact.max}\% of the time of a median Agent call.
+At tens of microseconds per call, a library's time could in principle be mostly fixed cost: Python dispatch, thread wake-up and layout handling.
+After the freeze we probed this by timing every configuration on two calls, on development data only (item~\ref{dev:floor}).
+The first is the smallest possible call: one query token and one candidate of one token.
+The second is the median development Agent call (\nm{floor.shape.nq} query tokens, \nm{floor.shape.pool} candidates, \nm{floor.shape.tokens} candidate tokens).
+Each configuration ran in three fresh processes, with 200 warm-up calls and five rounds of timed calls.
+For our kernel the smallest call took \nm{range.floor.ours.min}--\nm{range.floor.ours.max}\% of the median call's time (Table~\ref{tab:floor}).
+In each of the \nm{floor.beyond.n} CPU--library pairs where our kernel's median call was shorter, the library's median call minus its smallest call still took at least \nm{floor.beyond.min}$\times$ our kernel's whole median call.
+This probe does not split a median call into fixed and variable cost.
+A larger call can take another code path, allocate more memory or wake more threads, so its fixed cost can be larger than the smallest call's time, and the probe does not show why our kernel's median call was shorter.
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{The smallest call is a small share.}\ph{} Development data: time of the smallest call / time of the median Agent call, in $\mu$s, and their ratio. Each library at its frozen primary float32 Agent configuration; NumKong with its native loop. Median over three processes.}
+\label{tab:floor}
+\begin{tabular}{lllllll}
+\toprule
+CPU & sweet-maxsim & NumPy & PyTorch & maxsim-cpu & NextPlaid & NumKong \\
+\midrule
+\inputtable{tables/floor.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{NumKong and the warm-up count.}
+NumKong's native loop had the largest ratio of smallest call to median call (\nm{range.floor.numkong.min}--\nm{range.floor.numkong.max}\%).
+On Intel, Graviton4 and the EPYC, its median call in the probe was shorter than our kernel's.
+On the EPYC this disagrees with the main run, where NumKong needed \nm{warm.epyc.agent-ho.numkong.best}$\times$ the time of our kernel on Agent calls (Table~\ref{tab:warm}).
+In the main run, the median over held-out Agent calls was \nm{p50.epyc.agent.numkong}\,$\mu$s for NumKong's native float32 loop and \nm{p50.epyc.agent.ours}\,$\mu$s for our kernel.
+In the probe, NumKong's single median call took \nm{floor.epyc.numkong.med}\,$\mu$s and our kernel's \nm{floor.epyc.ours.med}\,$\mu$s, so NumKong's time halved between the two runs while our kernel's changed little.
+Two post-freeze checks on the EPYC found the cause in the way the two harnesses repeat calls (items~\ref{dev:nkharness} and~\ref{dev:nkharness2}).
+The main harness times each call after one warm-up call; the probe repeats one call 200 times first.
+On \nm{nkw.calls} development Agent calls, NumKong took a median of \nm{nkw.nk.1}\,$\mu$s after one warm-up call, \nm{nkw.nk.50}\,$\mu$s after 50 and \nm{nkw.nk.200}\,$\mu$s after 200, while our kernel took \nm{nkw.ours.min}--\nm{nkw.ours.max}\,$\mu$s at every warm-up count.
+The second check separated two causes.
+With all calls prepared first and then timed once each, back to back, NumKong took \nm{prot.numkong_native_f32.A}\,$\mu$s, against \nm{prot.numkong_native_f32.main}\,$\mu$s under the main protocol in the same check.
+The main protocol thus made this configuration about \nm{prot.nk.handicap}$\times$ slower: the ratio of these two medians over calls, each the mean of two runs.
+So the idle gap during each call's preparation explains most of the difference, and reused data explains the rest: after one untimed pass over all calls, NumKong took \nm{prot.numkong_native_f32.Aw}\,$\mu$s.
+NumKong needed \nm{prot.nk.main.ratio}$\times$ our kernel's time under the main protocol, \nm{prot.nk.A.ratio}$\times$ with distinct calls back to back, and \nm{prot.nk.Aw.ratio}$\times$ after one untimed pass.
+These ratios change by a different factor, because our kernel's own time also changed (\nm{prot.ours.main} against \nm{prot.ours.A}\,$\mu$s).
+This configuration runs NumKong's kernel in the benchmark's own Rust thread pool, so the cost may come from our adapter, not from NumKong.
+For the exact libraries, the effect goes the other way.
+With distinct calls back to back, they took \nm{prot.exact.slowA.min}--\nm{prot.exact.slowA.max}$\times$ their main-protocol time, and they then needed \nm{prot.exact.A.min}--\nm{prot.exact.A.max}$\times$ our kernel's time, against \nm{prot.exact.main.min}--\nm{prot.exact.main.max}$\times$ under the main protocol.
+So on the EPYC, the warm protocol did not enlarge our kernel's lead over the exact libraries.
+We did not separate thread wake-up from clock ramp-up, and these checks ran on the EPYC only.
+
+\section{Parallel callers}
+\label{app:conc}
+
+\paragraph{Design.}
 In a service, several requests can score at the same time.
 We ran $N \in \{1, 4, 16\}$ callers in two executors.
 The \emph{threads} executor runs $N$ threads in one process, so all callers share the library's pool, as in one service process.
-The \emph{procs} executor runs one process per caller with a thread budget of $\max(1, \text{cores}/N)$; a configuration with a fixed thread count keeps that count, which oversubscribed the CPU in \nm{concf.oversub.n} rival runs (marked $\ddagger$).
-On the EPYC, the best exact rival at 16 callers was such an oversubscribed run (marked in Table~\ref{tab:concf}); on the other CPUs it was not.
+The \emph{procs} executor runs one process per caller with a thread budget of $\max(1, \text{cores}/N)$.
 \emph{Closed-loop saturation} lets each caller replay its share of the set back to back; we report throughput.
-\emph{Open-loop} runs use one Poisson arrival trace per rate (seed 42; the same timestamps and call order for every arm).
-The rates are absolute and common to all arms on a machine.
-We froze them as 25, 50 and 75\% of the closed-loop throughput of the slowest shortlisted rival on development data, but that throughput came from the uncorrected per-process wall time (below), so we treat them as fixed stress rates, not as utilization levels.
+\emph{Open-loop} runs use one Poisson arrival trace per rate (seed 42; the same timestamps and call order for every configuration).
+The rates are absolute and common to all configurations on a machine, and we treat them as fixed stress rates, not as utilization levels (Appendix~\ref{app:conc-frozen}).
 Their latency includes queueing.
-The threads executor feeds one shared queue; the procs executor assigns each request to one process in advance, and its arrival loops spin on the same cores that score.
-Each configuration ran once, for 20 to 500\,ms, so these results have no uncertainty interval.
-The harness does not check the scores of these runs, and the AMD BLIS arms are left out: the parallel-caller harness ignored their environment and ran plain NumPy.
+The threads executor feeds one shared queue; the procs executor assigns each request to one process in advance.
 
-Table~\ref{tab:concf} gives the results of these frozen runs; Section~\ref{sec:conc} reports the rerun with the fixed harness, which replaces them.
-With one caller, \sweet had \nm{range.concf.n1.min}--\nm{range.concf.n1.max}$\times$ the throughput of the best exact rival in the same executor (threads).
-With 16 callers the result depends on the executor.
-With one process per caller, an exact rival had the higher throughput in \nm{concf.n16.procs.lost} of 10 CPU--workload pairs.
-In one shared process, an exact rival had the higher throughput in \nm{concf.n16.threads.lost} of 10 pairs, and the throughput of \sweet fell as we added callers.
-We did not test why; possible causes are the shared worker pool, the Python interpreter lock around each call, and the different warm-up of the two executors. The product runs in Node.js, which has no such lock.
-NumKong had a higher throughput than \sweet at 16 callers in most pairs.
-At the highest common open-loop rate, the best exact rival had a lower per-request p99 than \sweet on M3 Max GCSN calls only.
-On M3 Max agent calls neither arm kept up with that rate ($\S$: \sweet achieved \nm{concf.m3max.agent.open.achieved.ours} calls/s), so both p99 values there measure queue growth, not a steady state.
+\paragraph{The rerun\ph.}
+The frozen parallel-caller harness had four defects (Appendix~\ref{app:conc-frozen}).
+After the freeze we fixed them in a copy of the harness and ran it again with the same configurations, sets, rates and seed, under a plan written before the run (item~\ref{dev:rerunconc}).
+Each configuration ran three times, for at least 3\,s each, and we report the median.
+Over the three runs, the kernel's closed-loop throughput varied by a median of \nm{conc.ours.spread.median}\% (maximum minus minimum, over the median).
+On the M3 Max and the EPYC, a separate check compared the scores of parallel calls with those of the same calls alone (\texttt{rerun/conc\_check.py}); in all \nm{cc.rows} runs, with 1 and 16 callers in both executors, no score differed.
 
-During the analysis we found a defect in the procs executor: in closed-loop runs the callers start about 50\,ms before the recorded start time, so the recorded wall time is too short.
-We corrected these throughputs by adding 50\,ms, the time between the start file and the recorded start. No caller can start before the start file exists, so the corrected wall time is an upper bound and every corrected throughput is a lower bound; a ratio of two such bounds has no bound.
-For \sweet the correction is large: it makes up at least \nm{concf.corr.share.min}\% of the corrected time, and in \nm{concf.corr.negative} of \nm{concf.corr.runs} runs the recorded wall time was negative.
-A check supports the correction: with one caller, where the executor should matter little, corrected procs and threads throughputs of \sweet agree within 2.5\% on the six cloud CPU--workload pairs; on the M3 Max they differ by up to 1.9$\times$, for reasons we did not find.
-Per-request latencies need no correction (Appendix~\ref{app:deviations}).
+\paragraph{Results.}
+With one caller, our kernel had \nm{range.conc.n1.min}--\nm{range.conc.n1.max}$\times$ the throughput of the best exact library in the threads executor, and \nm{range.conc.n1.procs.min}--\nm{range.conc.n1.procs.max}$\times$ in the procs executor (Table~\ref{tab:conc}, Figure~\ref{fig:conc}).
+The two executors agree at one caller: on every CPU except the M3 Max, our kernel's throughput differed between them by at most \nm{conc.n1.agree.max}\%.
+NumKong had a higher throughput than our kernel with one caller in \nm{conc.n1.threads.nklost} of \nm{conc.pairs} CPU--workload pairs (Intel and Graviton4, and EPYC Agent calls).
+With 16 callers in separate processes, an exact library had the higher throughput in \nm{conc.n16.procs.lost} of \nm{conc.pairs} pairs, and NumKong in \nm{conc.n16.procs.nklost}.
+With 16 callers in one shared process, our kernel's throughput was \nm{conc.thrdrop.min}--\nm{conc.thrdrop.max}\% lower than with one caller, on every CPU, and an exact library then had the higher throughput in \nm{conc.n16.threads.lost} of \nm{conc.pairs} pairs, and NumKong in \nm{conc.n16.threads.nklost}.
+Our kernel's worker pool has one thread per performance core and serves every call (Section~\ref{sec:impl}), so 16 calls in one process share one pool; where the time goes in that case was not measured.
+In the open loop at the highest common rate, the best exact library had the lower p99 in \nm{conc.open.lost} of \nm{conc.pairs} pairs.
+On EPYC CodeSearchNet calls the two p99 values differ by \nm{conc.epyc.gcsn.open.diffpct}\% (\nm{conc.epyc.gcsn.open.ours} against \nm{conc.epyc.gcsn.open.exact}\,ms).
+On M3 Max CodeSearchNet calls, the best exact library had the lower p99 (\nm{conc.m3max.gcsn.open.exact} against \nm{conc.m3max.gcsn.open.ours}\,ms).
 
-\begin{table}[!htbp]
+\paragraph{M3 Max recheck.}
+The M3 Max values come from a recheck, because our kernel's throughput in the first rerun fell from each of its three runs to the next.
+The recheck ran each configuration in its own process, in three passes with different orders (item~\ref{dev:m3recheck}).
+Over the three passes, the throughput of a configuration varied by a median of \nm{m3c.rest.spread.median}\%.
+One Agent pass of our kernel was an outlier, with \nm{m3c.first.ours} against \nm{m3c.other.ours.lo}--\nm{m3c.other.ours.hi} thousand calls/s at one caller, and NumPy varied by up to \nm{m3c.numpy.spread.max}\%.
+Table~\ref{tab:conc} marks these rows, and its values are the medians of the three passes.
+
+\begin{table}[t]
 \centering\scriptsize
-\setlength{\tabcolsep}{2.5pt}
-\caption{Frozen parallel-caller runs, replaced by the rerun of Table~\ref{tab:conc} (previously examined sets). Closed loop per executor (procs: one process per caller; threads: one shared process): \sweet throughput in thousand calls/s, \sweet / best exact rival and \sweet / best NumKong configuration (above 1: \sweet faster; red: rival faster). $\ddagger$: the rival oversubscribed the CPU. Open loop: per-request p99 in ms at the highest common rate (calls/s), \sweet and the best exact rival (red: rival lower); $\S$: rate above the arm's closed-loop capacity. Single runs, no interval.}
-\label{tab:concf}
-\resizebox{\linewidth}{!}{%
+\setlength{\tabcolsep}{2.2pt}
+\caption{\textbf{One shared process costs our kernel throughput.}\ph{} Parallel callers (previously examined sets; rerun with the fixed harness, median of three runs). Closed loop per executor (procs: one process per caller; threads: one shared process): our kernel's throughput in thousand calls/s, and our kernel / best exact library and / best NumKong configuration (above 1: our kernel faster; red: the library faster). Open loop: per-request p99 in ms at the highest common rate (calls/s), our kernel and the best exact library (red: the library lower); $\S$: less than 95\% of the offered rate achieved. $\diamond$: M3 Max values from the recheck (Appendix~\ref{app:conc}).}
+\label{tab:conc}
 \begin{tabular}{llrrrrrrrrrrrrrrr}
 \toprule
 & & \multicolumn{6}{c}{1 caller} & \multicolumn{6}{c}{16 callers} & \multicolumn{3}{c}{open loop, top rate} \\
 & & \multicolumn{3}{c}{procs} & \multicolumn{3}{c}{threads} & \multicolumn{3}{c}{procs} & \multicolumn{3}{c}{threads} & & & \\
-CPU & set & \sweet & exact & NumKong & \sweet & exact & NumKong & \sweet & exact & NumKong & \sweet & exact & NumKong & rate & \sweet p99 & exact p99 \\
+CPU & set & ours & exact & NK & ours & exact & NK & ours & exact & NK & ours & exact & NK & rate & ours & exact \\
+\midrule
+\inputtable{tables/conc.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/conc.pdf}
+\caption{\textbf{Our kernel's throughput falls with callers in one process.}\ph{} Closed-loop saturation throughput against the number of callers (best executor per library; previously examined sets; log scales; rerun with the fixed harness, median of three runs).}
+\label{fig:conc}
+\end{figure}
+
+\subsection{Frozen parallel-caller runs}
+\label{app:conc-frozen}
+
+This subsection keeps the parallel-caller results of the frozen harness. They had four defects: callers of the per-process executor started up to 50\,ms before the recorded start; a fixed thread count in a configuration overrode the per-process budget; the harness ignored the BLIS environment; and every configuration ran once, for \nm{concf.dur.min}\,ms to \nm{concf.dur.max}\,s (median \nm{concf.dur.med}\,ms), with a different warm-up in the two executors. The rerun above fixes these defects.
+
+The procs executor keeps a fixed thread count of a configuration, which oversubscribed the CPU in \nm{concf.oversub.n} library runs (marked $\ddagger$).
+On the EPYC, the best exact library at 16 callers was such an oversubscribed run (marked in Table~\ref{tab:concf}); on the other CPUs it was not.
+We froze the open-loop rates as 25, 50 and 75\% of the closed-loop throughput of the slowest shortlisted library on development data, but that throughput came from the uncorrected per-process wall time (below), so we treat them as fixed stress rates, not as utilization levels.
+The procs executor's arrival loops spin on the same cores that score.
+Each configuration ran once, so these results have no uncertainty interval.
+The harness does not check the scores of these runs, and the AMD BLIS configurations are left out: the parallel-caller harness ignored their environment and ran plain NumPy.
+
+With one caller, our kernel had \nm{range.concf.n1.min}--\nm{range.concf.n1.max}$\times$ the throughput of the best exact library in the same executor (threads; Table~\ref{tab:concf}).
+With 16 callers the result depends on the executor.
+With one process per caller, an exact library had the higher throughput in \nm{concf.n16.procs.lost} of \nm{concf.pairs} CPU--workload pairs.
+In one shared process, an exact library had the higher throughput in \nm{concf.n16.threads.lost} of \nm{concf.pairs} pairs, and the throughput of our kernel fell as we added callers.
+Possible causes are the shared worker pool, the Python interpreter lock around each call and the different warm-up of the two executors; none was tested. The product runs in Node.js, which has no such lock.
+NumKong had a higher throughput than our kernel at 16 callers in most pairs.
+At the highest common open-loop rate, the best exact library had a lower per-request p99 than our kernel on M3 Max CodeSearchNet calls only.
+On M3 Max Agent calls neither configuration kept up with that rate ($\S$: our kernel achieved \nm{concf.m3max.agent.open.achieved.ours} calls/s), so both p99 values there measure queue growth, not a steady state.
+
+In closed-loop runs of the procs executor, the callers start about 50\,ms before the recorded start time, so the recorded wall time is too short.
+We corrected these throughputs by adding 50\,ms, the time between the start file and the recorded start (item~\ref{dev:conccorr}). No caller can start before the start file exists, so the corrected wall time is an upper bound and every corrected throughput is a lower bound; a ratio of two such bounds has no bound.
+For our kernel the correction is large: it makes up at least \nm{concf.corr.share.min}\% of the corrected time, and in \nm{concf.corr.negative} of \nm{concf.corr.runs} runs the recorded wall time was negative.
+A check supports the correction: with one caller, where the executor should matter little, corrected procs and threads throughputs of our kernel agree within \nm{concf.n1.agree.nom3.maxpct}\% on the \nm{concf.n1.agree.nom3.pairs} cloud CPU--workload pairs; on the M3 Max they differ by up to \nm{concf.n1.agree.m3.maxratio}$\times$, and the cause is not established.
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\caption{\textbf{Frozen parallel-caller runs, replaced by the rerun.} Previously examined sets; columns as in Table~\ref{tab:conc}. $\ddagger$: the library oversubscribed the CPU. $\S$: rate above the configuration's closed-loop capacity. Single runs, no interval.}
+\label{tab:concf}
+\begin{tabular}{llrrrrrrrrrrrrrrr}
+\toprule
+& & \multicolumn{6}{c}{1 caller} & \multicolumn{6}{c}{16 callers} & \multicolumn{3}{c}{open loop, top rate} \\
+& & \multicolumn{3}{c}{procs} & \multicolumn{3}{c}{threads} & \multicolumn{3}{c}{procs} & \multicolumn{3}{c}{threads} & & & \\
+CPU & set & ours & exact & NK & ours & exact & NK & ours & exact & NK & ours & exact & NK & rate & ours & exact \\
 \midrule
 \inputtable{tables/concf.tex}
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}
+
+\section{Document length: ColBERTv2 at 180 and 300 tokens\ph}
+\label{app:doclen}
+
+Our ColBERTv2 values lie below the published ones~\cite{santhanam2022colbertv2}, and a likely cause is document length, which a post-freeze check supports.
+The ColBERTv2 paper reports \nm{lit.colbertv2.scifact} (SciFact) and \nm{lit.colbertv2.nfcorpus} (NFCorpus) for end-to-end retrieval~\cite{santhanam2022colbertv2}.
+On SciFact, even float32 ColBERTv2 reranking (F, \nm{nd.scifact.colbertv2.F}) did not reach the BM25 order (\nm{nd.scifact.colbertv2.bm25}).
+We encoded documents with each model's default length: \nm{beir.model.colbertv2.doclen} tokens for ColBERTv2 and \nm{beir.model.answersmall.doclen} for answerai-colbert-small.
+The two models use the same tokenizer, and the 180-token limit cut \nm{beir.cut.scifact}\% of SciFact and \nm{beir.cut.nfcorpus}\% of NFCorpus documents.
+A check after the freeze encoded the same documents again with the same model revision, at 180 and at 300 tokens (item~\ref{dev:m3checks}).
+At 180 tokens, F was \nm{c300.scifact.180} on SciFact and \nm{c300.nfcorpus.180} on NFCorpus, the same as in the main run.
+At 300 tokens, F rose to \nm{c300.scifact.300} and \nm{c300.nfcorpus.300}, close to the published values and above the BM25 order on both sets.
+
+The int4 result for ColBERTv2 also holds at 300 tokens.
+In the same check, we stored the 300-token documents in int4 and scored them with the kernel (K) on the M3 Max (item~\ref{dev:postchecks}).
+K $-$ F was $\nm{i300.scifact.300.KF}$ [$\nm{i300.scifact.300.KF.lo}$, $\nm{i300.scifact.300.KF.hi}$] on SciFact and \nm{i300.nfcorpus.300.KF} [$\nm{i300.nfcorpus.300.KF.lo}$, $\nm{i300.nfcorpus.300.KF.hi}$] on NFCorpus, inside the margin of 0.01 on both sets.
+At 180 tokens, the same check gave $\nm{i300.scifact.180.KF}$ and $\nm{i300.nfcorpus.180.KF}$, the same as the main run.
+This check reuses the BEIR queries of the main test, so it is descriptive, not a new confirmatory test.
+
+\section{Product paths and the share of MaxSim in a search}
+\label{app:product}
+
+\paragraph{Product paths.}
+The product path (Node.js, N-API, the same kernel) took \nm{range.warm.node-production.min}--\nm{range.warm.node-production.max}$\times$ the time of the bare kernel under the warm protocol (Table~\ref{tab:warm}).
+The previous production path of the engine (one JavaScript object per candidate into an older kernel) took \nm{range.warm.node-legacy.min}--\nm{range.warm.node-legacy.max}$\times$ the time of the bare kernel.
+When the native addon is missing, the engine falls back to WebAssembly and then to plain JavaScript.
+On Agent calls these tiers took \nm{range.tiers.agent-ho.node-wasm.min}--\nm{range.tiers.agent-ho.node-wasm.max}$\times$ and \nm{range.tiers.agent-ho.node-js.min}--\nm{range.tiers.agent-ho.node-js.max}$\times$ the time of the native product path.
+
+\paragraph{Prewarm.}
+The product path calls a prewarm function when the rerank stage starts, so the pool wakes while other work runs.
+In the busy-gap mode the harness runs 0.1\,ms of busy work between the prewarm and the call, and that time is outside the timer.
+With it, a call took \nm{range.parked.prewarm.agent.min}--\nm{range.parked.prewarm.agent.max}$\times$ the time of the bare kernel on Agent calls.
+The result depends on that overlap, and the libraries had no prewarm, so this comparison is not symmetric.
+With prewarm, our kernel was about as fast as NumPy on Intel Agent calls (\nm{parked.intel.agent-ho.node-prewarm} against \nm{parked.intel.agent-ho.numpy.f32}) and faster on M3 Max Agent calls.
+It was still slower than NumPy on Graviton4 Agent calls (\nm{parked.arm.agent-ho.node-prewarm} against \nm{parked.arm.agent-ho.numpy.f32}), on Intel CodeSearchNet calls (\nm{parked.intel.gcsn-ho.node-prewarm} against \nm{parked.intel.gcsn-ho.numpy.f32}) and on Graviton4 CodeSearchNet calls (\nm{parked.arm.gcsn-ho.node-prewarm} against \nm{parked.arm.gcsn-ho.numpy.f32}).
+On the EPYC, prewarm did not shorten the call (\nm{parked.epyc.agent-ho.node-prewarm} and \nm{parked.epyc.gcsn-ho.node-prewarm} of the bare kernel's time), so our kernel stayed slower than NumPy there (\nm{parked.epyc.agent-ho.numpy.f32} and \nm{parked.epyc.gcsn-ho.numpy.f32}).
+
+\paragraph{Stage shares of a search\ph.}
+We timed the stages of the production search path of sweet-search on the M3 Max (item~\ref{dev:postchecks}).
+We replayed the \nm{pipe.calls.all} held-out agent search calls with the production configuration, with one difference given below, and a CPU query encoder (ONNX Runtime); \nm{pipe.calls} of these calls ran MaxSim, and Table~\ref{tab:pipeline} reports them.
+Each call ran once to warm up and then \nm{pipe.passes} times with timers; we cleared the query embedding cache before each timed pass, so the encoder ran as for a new query.
+The pass with the median total time gives the split of the call.
+This measurement ran on the frozen code and changed no engine code: the timers come from a preloaded module.
+\emph{Query encoding} is the dense query embedding and the late-interaction query tokens, from the engine's own counters.
+\emph{Candidate fetch} is the first-stage retrieval, minus the encoder and late-interaction time inside it.
+\emph{int4 load} is the late-interaction scoring minus the kernel: the lookup in the in-memory int4 store, grouping and packing.
+\emph{MaxSim} is the native kernel call.
+\emph{The rest} is routing, post-processing and output shaping; the fetch of one tool, ss-semantic, has no separate timer, so it counts as the rest.
+Candidate fetch and query encoding took most of the time, with medians of \nm{pipe.fetch.med}\% and \nm{pipe.encoding.med}\% of a call.
+The kernel took a median of \nm{pipe.maxsim.ms}\,ms, \nm{pipe.maxsim.med}\% of a call, and \nm{pipe.maxsim.p90}\% at the p90; the int4 load took about the same share, \nm{pipe.int4.med}\%.
+The median share of one stage is not the change in the median call time if that stage were removed; for that, the share of the summed time (Table~\ref{tab:pipeline}) gives the change in summed time with all other stages fixed.
+The indexes differ from production in one step. The benchmark repositories hold indexes in an older file format, which the frozen engine does not read, so we converted copies of them to the current format with the same graph, codes and int8 rows, without re-embedding. The converter does not build the file of full-precision vectors, so the final full-vector rescore of the first-stage candidates was off. That step is part of candidate fetch in production, so this replay measures a path close to production, not the unchanged production configuration.
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{MaxSim is a small stage of a search.}\ph{} Share of each stage in the time of one search call (\nm{pipe.calls} held-out agent calls that ran MaxSim, M3 Max, CPU query encoder). Median and p90 of the per-call share, the share of the summed time of all calls, and the median time of the stage. A call took a median of \nm{pipe.total.med}\,ms (p90 \nm{pipe.total.p90}\,ms).}
+\label{tab:pipeline}
+\begin{tabular}{lrrrr}
+\toprule
+stage & median share (\%) & p90 share (\%) & share of sum (\%) & median (ms) \\
+\midrule
+query encoding & \nm{pipe.encoding.med} & \nm{pipe.encoding.p90} & \nm{pipe.encoding.sum} & \nm{pipe.encoding.ms} \\
+candidate fetch & \nm{pipe.fetch.med} & \nm{pipe.fetch.p90} & \nm{pipe.fetch.sum} & \nm{pipe.fetch.ms} \\
+int4 load & \nm{pipe.int4.med} & \nm{pipe.int4.p90} & \nm{pipe.int4.sum} & \nm{pipe.int4.ms} \\
+MaxSim & \nm{pipe.maxsim.med} & \nm{pipe.maxsim.p90} & \nm{pipe.maxsim.sum} & \nm{pipe.maxsim.ms} \\
+the rest & \nm{pipe.rest.med} & \nm{pipe.rest.p90} & \nm{pipe.rest.sum} & \nm{pipe.rest.ms} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Index format.}
+The indexes differ from production in one step.
+The bench repositories hold indexes in an older file format, which the frozen engine does not read, so we converted copies of them to the current format with the same graph, codes and int8 rows, without re-embedding.
+The converter does not build the file of full-precision vectors, so the final full-vector rescore of the first-stage candidates was off.
+That step is part of candidate fetch in production, so fetch takes a larger share there and MaxSim a smaller one.
 
 \section{Per-machine tables}
 \label{app:tables}
 
+This appendix holds the tables behind Table~\ref{tab:regimes} and Section~\ref{sec:quality}.
+
+\paragraph{The kernel's scores across CPUs.}
+The kernel's BEIR scores were bit-identical across the three x86 CPUs and between the two ARM CPUs.
+Between x86 and ARM, \nm{xplat.armequal.lo}--\nm{xplat.armequal.hi}\% of scores were bit-identical and the largest difference was \nm{xplat.maxabs.sci}, while the full candidate ranking was the same on at least \nm{xplat.sameranking.min}\% of calls and nDCG@10 agreed to four decimals.
+Within one CPU, the scores of all thread budgets, rounds and processes were bit-identical (\nm{xplat.files} result files, \nm{xplat.scores} million scores).
+
+\paragraph{First synthetic NumKong check\ph.}
+A first check (\texttt{numkong\_check.py}) at two spreads preceded the sweep of Figure~\ref{fig:quality}b and gave the same picture.
+With candidate scores about \nm{nkcheck.random.gap}\% apart, NumKong's order kept a rank correlation of \nm{nkcheck.random.rho.min}--\nm{nkcheck.random.rho.max} with the exact order.
+About \nm{nkcheck.clustered.gap}\% apart, it fell to \nm{nkcheck.clustered.rho.min}--\nm{nkcheck.clustered.rho.max}, and the top document agreed in \nm{nkcheck.clustered.top1.min}--\nm{nkcheck.clustered.top1.max}\% of queries.
+
+\paragraph{Tables.}
+Full per-machine tables for every set, sweep cell, mode and frozen configuration, and the fastest configuration that ran (post hoc), are in the released analysis folder (\texttt{paper/analysis/tables/speed.md}, \texttt{memory.md}, \texttt{conc.md}, \texttt{budget.md}).
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{Only normalization moves the top document.} Contract effects, float64 reference against float64 reference (held-out sets; calls with at least two candidates). No implementation error enters these numbers. \pe: previously examined.}
+\label{tab:contract-effects}
+\begin{tabular}{llrrrr}
+\toprule
+set & effect & calls & max $|\Delta|$ & top-1 agreement & top-10 overlap \\
+\midrule
+\inputtable{tables/contract_effects.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
 \begin{small}
 \setlength{\tabcolsep}{4pt}
 \begin{longtable}{lllllrr}
-\caption{Correctness per arm (warm; agent-ho previously examined, BEIR fresh): contract (+c: clamp), largest error against reference (a) of the arm's own contract, input-rounding effect, top-1 agreement with the contract-S reference. The maximum skips NaN scores; Section~\ref{sec:correctness} gives the NaN shares (NumKong on Intel only).}\label{tab:correctness}\\
+\caption{\textbf{Every exact configuration matches its own reference.} Correctness per configuration (warm; Agent previously examined, BEIR fresh): contract (+c: clamp), largest error against reference (a) of the configuration's own contract, input-rounding effect, top-1 agreement with the contract-S reference. The maximum skips NaN scores; Section~\ref{sec:defects} gives the NaN shares (NumKong on Intel only).}\label{tab:correctness}\\
 \toprule
-CPU & set & arm & contract & max error & input rounding & top-1 = S \\
+CPU & set & configuration & contract & max error & input rounding & top-1 = S \\
 \midrule
 \endfirsthead
 \toprule
-CPU & set & arm & contract & max error & input rounding & top-1 = S \\
+CPU & set & configuration & contract & max error & input rounding & top-1 = S \\
 \midrule
 \endhead
 \inputtable{tables/correctness.tex}
@@ -220,4 +573,98 @@ CPU & set & arm & contract & max error & input rounding & top-1 = S \\
 \end{longtable}
 \end{small}
 
-Full per-machine tables for every set, sweep cell, mode and frozen configuration, and the fastest configuration that ran (post hoc), are in the released analysis folder (\texttt{paper/analysis/tables/speed.md}, \texttt{memory.md}, \texttt{conc.md}, \texttt{budget.md}).
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{After a 5\,ms busy gap, NumPy often wins.} Busy gap of 5\,ms before each call; 3 timed repetitions. Library time / time of our kernel, both after the gap (above 1: our kernel faster), with the 95\% workload interval below. ``Prewarm'': the product path with its prewarm call (libraries had no prewarm); ``prod.\ path'': without it. BEIR: the 8 sets with $k \in \{25, 100\}$ (cloud CPUs only). $\dagger$: approximate. $\ast$: invalid scores on part of the calls. \pe: previously examined.}
+\label{tab:parked}
+\begin{tabular}{llrrrrrrrrr}
+\toprule
+CPU & set & calls & NumPy & PyTorch & PyTorch bf16 & maxsim-cpu & NextPlaid & NumKong$^\dagger$ & prewarm & prod.\ path \\
+\midrule
+\inputtable{tables/parked.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{With one thread, libraries win BEIR calls.} Frozen one-thread configurations, not pinned to a core. Library time / time of our kernel with one thread. On the M3 Max, the Accelerate-based libraries use the AMX coprocessor whatever the thread limit, so these rows are not one core against one core. $\dagger$: approximate. $\ast$: invalid scores on part of the calls. \pe: previously examined.}
+\label{tab:single}
+\begin{tabular}{llrrrrrrr}
+\toprule
+CPU & set & calls & NumPy & PyTorch & PyTorch bf16 & maxsim-cpu & NextPlaid & NumKong$^\dagger$ \\
+\midrule
+\inputtable{tables/single.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{Decoding int4 in NumPy costs more than scoring.} Libraries given the same int4 storage, decoding with NumPy array code inside their timed call (``int4-self''). Library time / time of our kernel, warm; over all CPUs and sets \nm{range.int4self.min}--\nm{range.int4self.max}. A compiled decoder would be faster, so these rows bound the cost of a simple decoder. A system that stores int4 must decode before a float32 library can score, or keep a float32 copy. \pe: previously examined.}
+\label{tab:int4self}
+\begin{tabular}{llrr}
+\toprule
+CPU & set & NumPy int4-self & maxsim-cpu int4-self \\
+\midrule
+\inputtable{tables/int4self.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Memory.}
+A separate, untimed pass per configuration and set measured resident memory in a fresh process.
+On Linux it reads \texttt{VmRSS}, \texttt{VmHWM} and \texttt{smaps\_rollup}; on macOS a 0.2\,ms sampler reads the resident size.
+The allocator returned freed large blocks at once, so a later phase cannot reuse them unseen.
+Table~\ref{tab:memory} reports resident bytes per stored document token and the peak temporary memory of the largest call.
+The first number adds the computed size of the int4 store (for configurations that read it) to the measured resident size of the configuration's own prepared copy.
+The memory pass uses other allocator settings than the timing runs, and the Mac's sampler can miss short peaks, so Mac peaks are lower bounds.
+Our kernel holds \nm{mem.intel.ours.bpt} bytes per token at dimension 128 and \nm{mem.intel.ours.bpt96} at dimension 96, the size of the int4 store itself; this follows from the format.
+The float32 libraries hold their decoded copy: \nm{mem.intel.numpy_packed.bpt} bytes per token for NumPy and \nm{mem.intel.torch_pad_bmm.bpt} for padded PyTorch on Intel.
+NumKong's packed format holds more than its input precision: \nm{mem.amd.numkong_native_f32.bpt} bytes per token for float32 and \nm{mem.amd.numkong_native_bf16.bpt} for bfloat16 on AMD.
+This fits its method: the int8 screen needs an int8 copy of every token (\nm{store.int8.bytes} bytes at dimension 128) beside the full-precision copy, and the remainder depends on the CPU (Table~\ref{tab:memory}); we did not break its memory down further.
+The int4-self libraries hold the store and peak at about \nm{mem.intel.numpy_packed_int4.tmp}\,MiB of temporary memory on the largest Agent call.
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{Our kernel holds only the int4 store.} Memory on Agent calls (previously examined): resident bytes per stored document token / peak temporary memory of the largest call in MiB. Computed sizes at dimension 128: int4 \nm{store.int4.bytes}, bfloat16 \nm{store.bf16.bytes}, float32 \nm{store.f32.bytes} bytes per token.}
+\label{tab:memory}
+\begin{tabular}{lrrrrr}
+\toprule
+configuration & Intel & AMD & Graviton4 & M3 Max & EPYC \\
+\midrule
+\inputtable{tables/memory.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{\textbf{A faster scorer rarely buys a larger $k$.} Largest $k$ whose per-request p95 fits the budget, with nDCG@10 at that $k$ (fresh BEIR sets). ``Best exact'': the frozen exact library of any input type (except int4-self) that reaches the largest $k$. ``f32 storage'': F quality at the time of the fastest exact float32 library. The largest $k$ that fits is not always the $k$ with the best quality. Each point uses the configuration's first run; all scores were bit-identical across runs except NumKong's Python configurations on Intel.}
+\label{tab:budget}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lllllllll}
+\toprule
+CPU & set & p95 budget (ms) & ours & best exact & library & NumKong & f32 storage \\
+\midrule
+\inputtable{tables/budget.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{Another library was faster in \nm{losses.total} cases.} Cases where a frozen library was faster than our kernel (ratio below 1), by CPU and mode. Count (in parentheses: interval, all leave-one-process-out and all single-process estimates below 1), libraries, and the worst ratio with its set or sweep cell (q: query tokens, d: documents, len: document tokens). Descriptive; not corrected for multiple comparisons. The parallel-caller, budget and quality cases of Section~\ref{sec:others} are not counted here.}
+\label{tab:losses}
+\begin{tabular}{lllr>{\raggedright\arraybackslash}p{0.2\linewidth}>{\raggedright\arraybackslash}p{0.26\linewidth}}
+\toprule
+CPU & mode & library & cases & libraries & worst ratio (where) \\
+\midrule
+\inputtable{tables/losses.tex}
+\bottomrule
+\end{tabular}
+\end{table}

@@ -92,58 +92,25 @@ The scoring contracts (`S`, `Spre`, `C`, `Spre-pad0`) are defined at the top of 
 - Repository: https://github.com/mrsladoje/sweet-search (benchmark in `eval/maxsim-bench/`)
 - Benchmark README: [../README.md](../README.md). Results: [../RESULTS.md](../RESULTS.md).
 - Paper sources and analysis code: [../paper/](../paper/). Citation file: [../paper/CITATION.cff](../paper/CITATION.cff).
-- Data and code release (Zenodo): DOI TODO.
-- Paper (arXiv): TODO.
+- Raw results and replay format (Zenodo): https://doi.org/10.5281/zenodo.24983320
+- Paper (arXiv): identifier added after submission.
 
 ## How to cite
 
 ```bibtex
 @misc{lirkbench2026,
   title        = {{MaxSim} Is Not One Function: {LIRK-Bench}, a Benchmark of {CPU} Late-Interaction Kernels for {ColBERT}-Style Reranking},
-  author       = {TODO},
+  author       = {Sladojević, Marko and Arsenović, Marko},
   year         = {2026},
-  eprint       = {TODO},
+  eprint       = {XXXX.XXXXX},   % arXiv identifier, set after submission
   archivePrefix = {arXiv},
   primaryClass = {cs.IR},
-  doi          = {TODO},
-  note         = {Code and data: Zenodo, DOI TODO. Repository: https://github.com/mrsladoje/sweet-search}
+  note         = {Raw results: Zenodo, doi:10.5281/zenodo.24983320. Repository: https://github.com/mrsladoje/sweet-search}
 }
 ```
 
-`primaryClass` is a guess; the owner sets it with the arXiv submission.
-
-## Proposed repo-root `CITATION.cff`
-
-For the owner to place at the repository root (`CITATION.cff`). GitHub then shows a
-"Cite this repository" button. This text cites the repository and names the paper as the
-preferred citation. The file `../paper/CITATION.cff` is the benchmark-only variant
-(title LIRK-Bench). Fill the TODO fields at release. Fields with no value yet are
-comments, because `doi` and dates must be valid values for the CFF validator.
-
-```yaml
-cff-version: 1.2.0
-message: "If you use this software or the LIRK-Bench benchmark, please cite the paper below."
-type: software
-title: "sweet-search"
-abstract: "Local code search. The folder eval/maxsim-bench holds LIRK-Bench, a benchmark of CPU late-interaction reranking kernels."
-authors:
-  - family-names: "TODO"
-    given-names: "TODO"
-repository-code: "https://github.com/mrsladoje/sweet-search"
-license: Apache-2.0
-# version: TODO
-# date-released: TODO   (YYYY-MM-DD)
-# doi: TODO             (Zenodo DOI of the release)
-preferred-citation:
-  type: article
-  title: "MaxSim Is Not One Function: LIRK-Bench, a Benchmark of CPU Late-Interaction Kernels for ColBERT-Style Reranking"
-  authors:
-    - family-names: "TODO"
-      given-names: "TODO"
-  journal: "arXiv preprint"
-  year: 2026
-  notes: "TODO: arXiv identifier and Zenodo DOI"
-```
+`primaryClass` follows the arXiv submission. The citation file for tools that read CFF is
+[../paper/CITATION.cff](../paper/CITATION.cff).
 
 ## Files in this folder
 

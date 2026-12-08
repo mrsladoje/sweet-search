@@ -1,41 +1,52 @@
 \section{Introduction}
 \label{sec:intro}
 
-Late-interaction retrieval models such as ColBERT~\cite{khattab2020colbert,santhanam2022colbertv2} keep one vector per token.
-They score a query against a document with MaxSim.
-Each query token takes its best similarity over the document tokens, and the score is the mean of these maxima.
-Many systems use MaxSim as a reranking stage.
-A first stage (BM25 or a single-vector index) returns tens or hundreds of candidates, and MaxSim orders them.
+Late-interaction retrieval models such as ColBERT~\cite{khattab2020colbert,santhanam2022colbertv2} keep one vector per token and score a query against a document with MaxSim, the sum over query tokens of each token's best similarity to a document token. \benchname reports the mean of these maxima; for a fixed query, division by its token count keeps the order of the documents.
+Engines such as PLAID~\cite{santhanam2022plaid} and WARP~\cite{scheerer2025warp} cut the candidates that reach this step but still end with an exact MaxSim over the survivors.
+On CPUs, that step runs in libraries such as maxsim-cpu~\cite{clavie2025maxsimcpu}, NumKong~\cite{vardanian2026numkong}, NextPlaid~\cite{lightonai2026nextplaid} and the PyTorch scoring path of PyLate~\cite{chaffin2025pylatecikm}.
 
-Rerank calls are small.
-In the coding-agent workload of this paper, the median call has \nm{wl.agent-ho.q50} query tokens and \nm{wl.agent-ho.pool50} candidates of about \nm{wl.agent-ho.dt50} tokens each (Section~\ref{sec:workload}).
-At this size a call takes tens of microseconds, while common tools are built for large matrix products.
-Which CPU implementation is fastest for such calls, at what quality and under which conditions, is an empirical question.
-A natural guess is that fixed costs, such as library dispatch and thread wake-up, decide it; Section~\ref{sec:floor} probes this guess with the smallest possible call.
-Earlier work timed CPU MaxSim libraries as baselines for faster approximate methods~\cite{pony2026colbandit}, or timed a single library~\cite{clavie2025maxsimcpu}.
-We found no public benchmark that compares CPU MaxSim implementations on captured rerank calls and checks each implementation against its own scoring rule.
+MaxSim is not one function.
+The libraries differ in where they normalize, whether they clamp a negative maximum to zero, how they pad candidates of different lengths, and whether they approximate the maximum (Section~\ref{sec:contracts}).
+On int4-quantized tokens of two BEIR datasets, two common rules pick a different top document on about one call in five.
+Checks against a float64 reference of each rule found two new defects in public libraries and confirmed a known one, so some timed outputs were not valid scores at all.
+The rules also interact with the model.
+Choices that are almost harmless on ColBERTv2 cost up to \nm{r.q.intel.nfcorpus.answersmall.relabs}\% of the nDCG@10 (relative loss) on answerai-colbert-small, a model whose candidate scores lie close together (Figure~\ref{fig:quality}).
 
-This paper makes four contributions.
-\begin{enumerate}
-\item \textbf{A benchmark} (\benchname, for Late-Interaction Reranking Kernels). It has a replay format for rerank calls, four workload families, adapters for eight implementations, and a timing record for every repetition of every call.
-\item \textbf{Scoring contracts.} The tested libraries compute different scores. They differ in normalization, in the place of an epsilon, in a $\max(0,\cdot)$ clamp, and in padding. On unit-length, unquantized vectors, the normalizing rules differ only by the epsilon and the clamp; on int4 tokens they also divide by different norms. We define each rule once, compute a float64 reference per rule, and check every implementation against the reference of its own rule (Section~\ref{sec:contracts}).
-\item \textbf{A measurement protocol.} The code, the rival configurations, the repetition count, the quality margin and the primary tests were frozen before any held-out run (Section~\ref{sec:method}). The tables of this paper come from analysis code written after the freeze; Appendix~\ref{app:deviations} lists each difference from the frozen scripts.
-\item \textbf{Results on five CPUs} (Granite Rapids, Zen~5, Graviton4, Apple M3 Max, and Zen~3). We measure speed under warm, busy-gap, one-thread and parallel-caller conditions, memory per stored token, and quality per latency budget. Section~\ref{sec:losses} lists every condition in which a rival was faster.
+Rerank calls are also small: in the coding-agent workload of this paper, the median call scores \nm{wl.agent-ho.q50} query tokens against \nm{wl.agent-ho.pool50} candidates.
+Earlier timings of CPU MaxSim measured a single library~\cite{clavie2025maxsimcpu} or served as baselines for an approximate method.
+The closest work, Col-Bandit~\cite{pony2026colbandit}, times exhaustive MaxSim on two CPUs, with its own C extension built on NumKong and with maxsim-cpu, as baselines for a bandit-based approximation. That extension is not the NumKong MaxSim function that we test.
+\benchname differs from it in three checkable ways.
+It checks each implementation against a reference of its own scoring rule, it separates the effect of a rule from approximation error, and it replays captured rerank calls on five CPUs under a frozen protocol.
+
+\benchname is built as a chain in which each link gates the next.
+A \emph{contract} defines the function: we write down four scoring rules that the tested libraries implement.
+A float64 \emph{reference} of each contract defines the correct answer for every replayed call, computed from the stored bytes.
+The \emph{check} against that reference gates the timing, because a configuration that returns wrong scores has no valid time.
+The \emph{freeze} gates the claims: code, library configurations, repetition counts, the quality margin and the primary tests were fixed before any held-out run.
+
+The checks found invalid scores from NumKong on Intel CPUs with AMX (issue~\#406), a padding clamp in maxsim-cpu's AArch64 build (issue~\#5) and a known x86 defect of maxsim-cpu (issue~\#1).
+On answerai-colbert-small, the int4 rule lost \nm{r.q.intel.scifact.answersmall.relabs}\% of the nDCG@10 on SciFact and \nm{r.q.intel.nfcorpus.answersmall.relabs}\% on NFCorpus (relative losses).
+NumKong reached only \nm{nkshare.answersmall.min}--\nm{nkshare.answersmall.max}\% of the exact score of its own rule there, while on ColBERTv2 both stayed within \nm{cv2.maxloss}\%.
+A pre-registered test at $k = 100$ found the int4 rule non-inferior to float32 for ColBERTv2 on both datasets.
+With warm calls, our int4 kernel was \nm{r.best.warm.agent.min}--\nm{r.best.warm.agent.max}$\times$ faster than the fastest exact float32 library on captured coding-agent calls on all five CPUs.
+It was also faster on fresh BEIR calls on four of them, while PyTorch was faster on Intel.
+Other libraries were faster with one thread, after a short busy gap, with many callers in one process, and in bands of call shapes (Section~\ref{sec:others}).
+
+This paper makes three contributions:
+\begin{enumerate}\setlength\itemsep{0pt}
+\item \textbf{\benchname}: a replay format for rerank calls, four scoring contracts with float64 references and fixtures, and a frozen protocol with fresh held-out data (Sections~\ref{sec:contracts} and~\ref{sec:bench}).
+\item \textbf{Correctness and quality findings}: three upstream defects, the size of the contract effects, and the interaction of contract, approximation and model (Section~\ref{sec:quality}).
+\item \textbf{A speed comparison on five CPUs} under four operating regimes, with every regime in which another library was faster (Section~\ref{sec:speed}).
 \end{enumerate}
+We wrote the int4 kernel, so we froze the library configurations and the decision rules before the held-out runs, and Section~\ref{sec:others} lists every regime in which another library was faster.
+Late-interaction kernels should be benchmarked against a reference of each scoring contract and on more than one model.
+A latency number alone compares different functions, and ColBERTv2 alone hides the losses.
 
-One of the implementations is an int4 kernel from the open-source code-search engine sweet-search (\sweet below).
-It is careful engineering, not a new algorithm (Section~\ref{sec:kernel}).
-The authors of this paper also wrote that kernel.
-For this reason, the rival configurations come from a shortlist that was chosen on development data and frozen, and the claims follow rules that were fixed before the held-out runs.
-
-\paragraph{What we claim.}
-Our first claim concerns the benchmark itself.
-MaxSim implementations compute different scores, so a fair comparison must check each one against a reference of its own rule.
-These checks found two new defects in other libraries and confirmed a known one (Section~\ref{sec:correctness}).
-Our second claim concerns speed.
-On the tested CPUs, with warm calls, \sweet reduced scoring latency for the captured agent and code-search rerank calls, relative to every frozen exact rival configuration with float32 inputs.
-It does so with exhaustive scoring over stored int4 representations and measured floating-point error.
-This claim does not hold in every condition, and Section~\ref{sec:losses} lists where it fails.
-Our third claim concerns quality: the int4 scoring rule was non-inferior to float32 for ColBERTv2 in the pre-registered test, and it lost quality for answerai-colbert-small (Section~\ref{sec:quality}).
-We do not claim the fastest MaxSim in general, any end-to-end search speed-up, or any GPU result.
-We also do not claim why \sweet is faster, because we did not decompose the cost of a call (Section~\ref{sec:limits}).
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/quality.pdf}
+\caption{\textbf{Harmless on ColBERTv2, costly on a model with close scores.}
+(a) nDCG@10 at $k = 100$ on the fresh BEIR sets for exact float32 scores, our kernel's int4 rule (contract S), int4 renormalized under contract C\ph{} (hatched) and NumKong; numbers give the int4 rule's change against float32. NumKong values come from AMD, because its AMX path on Intel returned invalid scores (issue~\#406).
+(b)\ph{} On synthetic vectors, NumKong's rank correlation with its exact order collapses as the first-to-tenth score gap shrinks (median and interquartile range over queries); grey bands mark the two models' median gaps.}
+\label{fig:quality}
+\end{figure}

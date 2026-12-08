@@ -1,0 +1,106 @@
+\section{LIRK-Bench: workloads, implementations and protocol}
+\label{sec:bench}
+
+\subsection{Workloads}
+\label{sec:workload}
+
+\benchname replays rerank calls: one query and its candidate documents, in the int4 storage format that the scorer reads (Appendix~\ref{app:replay} gives the byte layout).
+Table~\ref{tab:workload} gives the call shapes of the four held-out workloads.
+
+\begin{description}\setlength\itemsep{1pt}
+\item[Agent.] Coding agents answered the \nm{split.agent.questions} held-out questions of the engine's retrieval benchmark (a frozen, stratified split, seed \nm{split.agent.seed}) about \nm{agent.repos.n} open-source repositories with the engine's search tools. We kept every unique search call and replayed it through the production search path with the production model (lateon-code, 128-dimensional tokens). A preload hook captured each MaxSim call. The set holds \nm{wl.agent-ho.calls} unique calls; duplicates are removed, so its shapes are not a request-frequency distribution.
+\item[CodeSearchNet.] The held-out split of a six-language subset of the CodeSearchNet test splits~\cite{husain2019codesearchnet} (Python, JavaScript, Go, Ruby, Java and PHP, from the \texttt{semeru/code-text-*} mirrors; our code calls it GCSN, and it is not the GenCodeSearchNet benchmark of Diera et al.) gave \nm{wl.gcsn-ho.calls} calls, captured in the same way. Query texts that also occur in the development split were removed (item~\ref{dev:overlap}).
+\item[Size sweep.] 84 cells: queries cut to 8, 32 or 64 tokens, pools of 1 to 4,096 documents, and documents at natural length or cut to 32, 128 or 512 tokens. All vectors are real held-out embeddings that a fixed seed (42) selects.
+\item[BEIR.] SciFact~\cite{wadden2020scifact} and NFCorpus~\cite{boteva2016nfcorpus} from BEIR~\cite{thakur2021beir}, encoded on CPU with PyLate~\cite{chaffin2025pylatecikm} by two public models: answerai-colbert-small-v1~\cite{clavie2024answerai} (dimension 96) and ColBERTv2~\cite{santhanam2022colbertv2} (dimension 128). Queries keep the models' default length of 32 tokens. Candidates are the top $k \in \{10, 25, 50, 100, 200\}$ documents of BM25 (bm25s~\cite{lu2024bm25s}, default settings). Two datasets, two models and five values of $k$ give 20 sets; they are configurations of two datasets with 623 distinct test queries (300 SciFact and 323 NFCorpus), not 20 independent datasets.
+\end{description}
+The development sets come from the development splits of the same sources, and we used them for all tuning and configuration choices.
+No query text or query embedding occurs in both a development and a held-out set.
+
+\begin{table}[t]
+\centering\scriptsize
+\caption{\textbf{Rerank calls are small.} Call shapes of the held-out sets (unique calls). Median with the 10th--90th percentile in parentheses; for candidates per call, the 10th percentile and the maximum. Appendix~\ref{app:replay} gives the full percentiles. \pe: previously examined (Section~\ref{sec:protocol}).}
+\label{tab:workload}
+\begin{tabular}{lrrrrr}
+\toprule
+set & calls & query tokens & candidates per call & tokens per candidate & tokens per call \\
+\midrule
+\inputtable{tables/workload_compact.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Implementations}
+\label{sec:impl}
+
+\paragraph{Libraries.}
+We compare NumPy, PyTorch (padded batched and flat products, a segment reduction, and colbert-ai's packed product), maxsim-cpu~\cite{clavie2025maxsimcpu}, NextPlaid~\cite{lightonai2026nextplaid} and NumKong~\cite{vardanian2026numkong}.
+PyLate's CPU scoring was re-implemented line by line, but no PyLate configuration was shortlisted on any CPU (Appendix~\ref{app:terms}).
+A \emph{configuration} is one implementation in one setting: API variant, input type (float32, bfloat16 or float16) and thread budget.
+The thread budgets are the library default, which was a candidate for every library, the physical or performance cores, and one.
+On the development sets, a script chose per machine, library, input type and workload the two configurations with the smallest total time and the fastest one-thread configuration.
+This \emph{shortlist} was frozen.
+The BEIR family has no development data, so the script chose its configurations on the development sweep cells with 32 query tokens, the BEIR query length.
+Every table shows, per library and input type, the faster of its two frozen configurations on the reported calls, a choice that can only favour the library.
+
+The libraries get their best case: their inputs are the int4 storage decoded to float32, normalized, cast and packed outside the timer. A ``float32 library'' in this paper is therefore a scorer with float32 inputs decoded from the same int4 data, not a system that stores the original float32 vectors; Section~\ref{sec:quality} measures the loss against those originals separately.
+So the float32 libraries score the same int4 data as our kernel.
+NumPy and maxsim-cpu also ran ``int4-self'', decoding the int4 storage with NumPy inside the timed call.
+NumKong has no batch interface, so besides its Python interface we looped its C kernel over the documents in Rust, and we looped NextPlaid's scorer the same way.
+On x86 we call maxsim-cpu in 32-token query chunks, whose sums are exact, because its x86 build returns wrong scores for longer queries (Section~\ref{sec:defects}).
+maxsim-cpu has no Linux AArch64 wheel and is missing on Graviton4.
+NumPy linked OpenBLAS on every Linux machine, and we did not test MKL.
+
+\paragraph{Our kernel.}
+Our kernel, sweet-maxsim, is part of the open-source code-search engine sweet-search~\cite{sweetsearch_repo} and computes contract S directly on int4 storage.
+It is written in Rust and called from Node.js through N-API in the product and through a C ABI from Python in this benchmark; both entry points compile the same source.
+It is careful engineering, not a new algorithm.
+Each design choice answers one need of small rerank calls:
+\begin{itemize}\setlength\itemsep{0pt}
+\item \emph{Few memory loads per multiply-add.} Register blocking keeps a 4 query $\times$ 4 document block of NEON accumulators on AArch64 (8 loads per 16 fused multiply-adds) and a 4 $\times$ 2 block with AVX2 on x86-64. An AVX-512 variant packs two of the four 8-lane accumulation chains per register.
+\item \emph{No float32 copy of a document.} Each 64-token tile of a document is decoded once into a per-thread buffer and reused by all query blocks, so a document is never expanded to float32 as a whole.
+\item \emph{No padding.} Candidates of different lengths share one call, and a descriptor of 10 integers per document points into shared buffers.
+\item \emph{Short calls use all cores.} A worker pool has one thread per performance core (all logical CPUs on the Linux machines). The caller works from the first microsecond, and workers join without a lock and spin for 200\,$\mu$s before they park. Work is cut into whole-tile units, about four per thread, claimed largest first.
+\item \emph{Reproducible scores.} The order of additions does not depend on the thread count or the work split. Each kernel change had to keep every score bit-identical on each platform over fixtures and every replayed development call.
+\end{itemize}
+Scores therefore differ between instruction sets by at most a few units in the last place, but not between thread budgets or runs (Appendix~\ref{app:tables}).
+The storage cost is $\lceil \text{dim}/2\rceil + 12$ bytes per token: \nm{store.int4.bytes} bytes at dimension 128 against \nm{store.f32.bytes} for float32, \nm{store.ratio}$\times$ fewer storage bytes.
+
+\subsection{Protocol}
+\label{sec:protocol}
+
+\paragraph{Timing modes.}
+The five CPUs are Intel (Granite Rapids), AMD (Zen~5) and Graviton4 (Neoverse~V2) as cloud instances, an Apple M3 Max laptop and an AMD EPYC (Zen~3) virtual machine (Appendix~\ref{app:machines}).
+Each configuration runs in its own process.
+Library thread pools keep spinning after a call, so before each configuration the runner waits until machine CPU use is below 10\% (15\% on the Mac).
+\emph{Warm} calls get input preparation, one untimed warm-up call and 5 timed repetitions per call; ``warm'' names this protocol only.
+\emph{After a 5\,ms busy gap}, the main thread spins for 5\,ms before every call.
+Worker pools that park after a short wait (ours: 200\,$\mu$s) have then parked, while pools that spin longer (OpenBLAS) may still be awake; this mode does not test cold caches or process start.
+\emph{One thread} runs the frozen one-thread configurations, warm and not pinned to a core.
+\emph{Parallel callers} run 1, 4 or 16 callers in one shared process or in one process each (Appendix~\ref{app:conc}).
+Every configuration runs $R = 5$ process repetitions $\times$ 2 rounds, the second round in reversed order.
+A call's latency is the median of its 10 run medians, and we keep every individual timing.
+
+\paragraph{Ratios and the rule for ``faster''.}
+A speed ratio is the geometric mean over calls of (library time / time of our kernel), so a ratio above 1 means that our kernel is faster.
+The \emph{workload interval} is a 95\% cluster-bootstrap interval (10,000 resamples, seed 42) over repositories for Agent calls, queries for CodeSearchNet and BEIR calls, and calls for sweep cells.
+With only \nm{agent.repos.n} repositories it can be too narrow, so Appendix~\ref{app:robust} adds per-repository ranges and the total-time ratio.
+The \emph{leave-one-process-out} range shows how much one process repetition changes the ratio.
+We call a library \emph{faster} only if its whole workload interval, all five leave-one-process-out estimates and all five single-process estimates lie below 1.
+This descriptive rule was set during the analysis and is not corrected for the many comparisons; counts that use only the point estimate say ``ratio below 1''.
+A replica instance of each cloud type moved the ratios by a median of \nm{replica.median}\% and at most \nm{replica.maxabs}\% (Appendix~\ref{app:robust}).
+
+\paragraph{Correctness in every run.}
+In every run, the harness checks the scores of the untimed warm-up call of every call against the reference of the configuration's contract.
+Each call is therefore checked ten times per configuration.
+For the BEIR sets every configuration stores all its scores, so each implementation gets its own quality curve.
+
+\paragraph{Freeze and data labels.}
+Before any held-out run we froze in one file the code, every adapter, the shortlists, the analysis scripts, the dataset definitions, the contracts, $R$, the quality margin, the four primary quality tests and the parallel-caller rates (Appendix~\ref{app:machines}).
+We read held-out results only as aggregates: no per-query or per-call held-out row was printed or inspected, and nothing was tuned after a held-out result was seen.
+The tables come from analysis code written after the freeze, and Appendix~\ref{app:deviations} lists each difference from the frozen scripts.
+Three labels mark the status of each result.
+The Agent, CodeSearchNet and Size sweep sets are held out from development, but we had seen aggregate results on them before the freeze, and these aggregates are in the repository (\nolinkurl{eval/maxsim-bench/RESULTS.md}).
+They are \emph{previously examined} (\pe) on every CPU, because a new CPU adds hardware coverage, not fresh queries.
+Only the BEIR sets are \emph{fresh}: no one had examined them before the freeze, and no tuning touched them.
+The mark \ph{} labels every analysis or check added after the freeze, such as contract C, the synthetic NumKong check, the 300-token check and the reruns.
+None of them changes a frozen test result.

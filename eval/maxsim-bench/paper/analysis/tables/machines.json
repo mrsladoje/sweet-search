@@ -66,7 +66,13 @@
    "torch_pad_bmm_bf16:None": "openmp None (8 threads)",
    "torch_pad_flat:None": "openblas 0.3.34.106.0 (16 threads)",
    "torch_pad_flat_bf16:None": "openblas 0.3.34.106.0 (16 threads)"
-  }
+  },
+  "torch": [
+   "2.14.1+cpu"
+  ],
+  "node": [
+   "v24.18.0"
+  ]
  },
  "amd": {
   "facts": {
@@ -131,7 +137,13 @@
    "torch_pad_flat:None": "openblas 0.3.34.106.0 (16 threads)",
    "torch_pad_flat_bf16:None": "openmp None (16 threads)",
    "torch_pylate:None": "openblas 0.3.34.106.0 (16 threads)"
-  }
+  },
+  "torch": [
+   "2.14.1+cpu"
+  ],
+  "node": [
+   "v24.18.0"
+  ]
  },
  "arm": {
   "facts": {
@@ -190,7 +202,13 @@
    "torch_pad_flat:None": "openblas 0.3.34.106.0 (16 threads)",
    "torch_pad_flat_bf16:None": "openmp None (16 threads)",
    "torch_segment_reduce:None": "openmp None (16 threads)"
-  }
+  },
+  "torch": [
+   "2.14.1+cpu"
+  ],
+  "node": [
+   "v24.18.0"
+  ]
  },
  "m3max": {
   "facts": {},
@@ -210,7 +228,13 @@
    "torch_pad_flat:None": "openmp None (12 threads)",
    "torch_pad_flat_bf16:None": "openmp None (12 threads)",
    "torch_segment_reduce:None": "openmp None (12 threads)"
-  }
+  },
+  "torch": [
+   "2.14.1"
+  ],
+  "node": [
+   "v24.18.0"
+  ]
  },
  "epyc": {
   "facts": {},
@@ -250,6 +274,12 @@
    "torch_pad_bmm@t4:None": "openblas 0.3.34.106.0 (8 threads)",
    "torch_pad_bmm_bf16:None": "openmp None (4 threads)",
    "torch_pad_flat_bf16:None": "openblas 0.3.34.106.0 (8 threads)"
-  }
+  },
+  "torch": [
+   "2.14.1+cpu"
+  ],
+  "node": [
+   "v24.18.0"
+  ]
  }
 }
