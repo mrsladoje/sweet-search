@@ -1,16 +1,5 @@
 {
- "repairjobs": "2,493",
- "hojobs": "103,392",
- "repairshare": "2.4\\%",
- "npowerlow": 2,
- "scann-ovh-intel": "1.8",
- "scann-ovh-amd": "1.7",
- "scann-ovh-arm": "2.7",
- "short-ours-B": "2.0",
- "short-riv-A": "0.012",
- "laptop-s": "23",
- "laptop-ours": "46",
- "laptop-flat": "25",
- "laptop-default": "85",
- "laptop-exact": "326"
+ "scann-ovh-intel": {"value": "1.8", "source": "NOT FOUND as a file. py_overhead.py (adapters/) printed 'scann wrapper + pybind (scann_1pt - timer_only): 1838 ns/call' on the Intel machine (taskset -c 2, --calls 200000, 2026-10-18); the output was not saved. Only record: session transcript ~/.claude/projects/-Users-admin-Projects-sweet-search-private/0d5c0486-c32f-437a-bb4f-7612f9b02325.jsonl. Searched ~/.ss-eval/hnsw-*, paper/ (JSON, logs, aws/, plans/), ~/Downloads, git history."},
+ "scann-ovh-amd": {"value": "1.7", "source": "NOT FOUND as a file. Same run: 1680 ns/call on AMD. Only record: the same session transcript."},
+ "scann-ovh-arm": {"value": "2.7", "source": "NOT FOUND as a file. Same run: 2741 ns/call on Graviton4. Only record: the same session transcript."}
 }

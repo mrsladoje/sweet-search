@@ -1,0 +1,6 @@
+Intel & CQADupStack & SVS Vamana LVQ (window 50) & 200 & \rr{1.45}{1.42}{1.47} & $2.5\times10^{-7}$ & pass & \rr{1.41}{1.37}{1.44} & \rb{0.9910}{0.9867} & \rb{0.9935}{0.9899} & fail \\
+Intel & MS MARCO & SVS Vamana LVQ (window 150) & 400 & \rr{2.81}{2.71}{2.94} & $4.7\times10^{-8}$ & pass & \rr{2.64}{2.59}{2.70} & \rb{0.9981}{0.9958} & \rb{0.9950}{0.9916} & pass \\
+AMD & CQADupStack & FAISS HNSW-SQ8 (ef 50, refine 2) & 200 & \rr{2.13}{2.12}{2.14} & $1.2\times10^{-11}$ & pass & \rr{2.12}{2.10}{2.14} & \rb{0.9910}{0.9867} & \rb{0.9909}{0.9866} & fail \\
+AMD & MS MARCO & FAISS HNSW-SQ8 (ef 100, refine 2) & 400 & \rr{2.83}{2.78}{2.87} & $5.3\times10^{-10}$ & pass & \rr{2.75}{2.73}{2.78} & \rb{0.9981}{0.9958} & \rb{0.9972}{0.9946} & pass \\
+Graviton4 & CQADupStack & FAISS HNSW float32 (ef 50) & 200 & \rr{2.15}{2.09}{2.23} & $5.8\times10^{-8}$ & pass & \rr{2.07}{2.04}{2.11} & \rb{0.9910}{0.9867} & \rb{0.9912}{0.9870} & fail \\
+Graviton4 & MS MARCO & FAISS binary HNSW (ef 300, refine 200) & 400 & \rr{2.43}{2.40}{2.47} & $6.7\times10^{-10}$ & pass & \rr{2.36}{2.31}{2.41} & \rb{0.9981}{0.9958} & \rb{0.9956}{0.9924} & pass \\

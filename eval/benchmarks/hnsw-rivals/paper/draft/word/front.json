@@ -1,0 +1,171 @@
+{
+ "_comment": "Front and back matter of the Word file that the LaTeX does not hold (MDPI fields). Author block, contributions, funding and acknowledgments: the co-authors’ MDPI draft of 2026-11-30, adapted (names with diacritics; MDPI AI-use statement added). Abbreviations: assemble.py keeps only those that occur in the text. The same texts (without the MDPI-only sentences) are in ../sections/declarations.tex for the arXiv PDF; change both.",
+ "article_type": "Article",
+ "authors": [
+  [
+   "Marko Sladojević",
+   " 1"
+  ],
+  [
+   "Marko Arsenović",
+   " 1,*"
+  ]
+ ],
+ "affiliation": "Faculty of Technical Sciences, University of Novi Sad, 21000 Novi Sad, Serbia",
+ "correspondence": "arsenovic@uns.ac.rs",
+ "keywords": "approximate nearest neighbour search; vector search; HNSW; binary quantisation; rescoring; recall; retrieval quality; CPU benchmark; pre-registration; replication",
+ "msc": "68P20; 68W25; 68W40",
+ "author_contributions": "Conceptualization, M.S.; methodology, M.S.; software, M.S.; validation, M.S.; formal analysis, M.S.; investigation, M.S.; data curation, M.S.; writing—original draft preparation, M.S.; writing—review and editing, M.S. and M.A.; visualization, M.S.; supervision, M.A. Marko Sladojević performed the full software development and benchmark experiments under the academic supervision of Marko Arsenović. All authors have read and agreed to the published version of the manuscript.",
+ "funding": "This research received in-kind and expense support from PanonIT d.o.o., Novi Sad, Serbia, in the form of computing hardware and payment of coding-agent and API usage expenses incurred in software development and benchmark evaluations.",
+ "irb": "Not applicable; this study analyses computational performance measurements and does not report an intervention involving humans or animals.",
+ "informed_consent": "Not applicable.",
+ "data_availability": "The harness, the adapters, the declared grids, the plans, the frozen operating points, the analysis scripts and the five freeze records are in the public repository of sweet-search (https://github.com/mrsladoje/sweet-search), folder eval/benchmarks/hnsw-rivals/paper; Section 8.3 lists the released records and the datasets that are released as identifiers and a rebuild script only. Archived records: https://doi.org/10.5281/zenodo.24983322.",
+ "acknowledgments": "The authors thank PanonIT d.o.o., Novi Sad, Serbia, for supplying computing hardware and covering the costs of AI-agent use during development and benchmarking. During the preparation of this study, the authors used AI coding assistants (Anthropic Claude Code with Claude Opus models, and OpenAI Codex) to help write the software and the analysis scripts, and Anthropic Claude Opus, OpenAI ChatGPT (GPT-6) and Google Gemini to help draft, review and format the text; all tools were used in their 2026 versions. Every number in the paper is computed from the released raw records by the released scripts. The authors reviewed and edited all output and take full responsibility for the content of this publication.",
+ "conflicts": "M.S. wrote sweet-ANN, one of the tested systems (Section 1); both authors therefore have an interest in its reported performance. To limit this bias, every system’s configuration was selected on dev queries only and frozen with file hashes before any held-out query ran, and the replication was pre-registered before any of its data existed. These steps reduce the bias but cannot remove it. PanonIT d.o.o. provided material and expense support, as disclosed in Funding and Acknowledgments. M.A. holds a management position at PanonIT d.o.o., and M.S. is the son of its founder. The authors declare no other conflicts of interest.",
+ "abbreviations": [
+  [
+   "AH",
+   "Asymmetric hashing (ScaNN)"
+  ],
+  [
+   "ANN",
+   "Approximate nearest neighbour"
+  ],
+  [
+   "API",
+   "Application programming interface"
+  ],
+  [
+   "AVX",
+   "Advanced Vector Extensions (x86)"
+  ],
+  [
+   "AWS",
+   "Amazon Web Services"
+  ],
+  [
+   "BBQ",
+   "Better Binary Quantization (Lucene and Elasticsearch)"
+  ],
+  [
+   "BEIR",
+   "Benchmarking Information Retrieval (benchmark suite)"
+  ],
+  [
+   "CEST",
+   "Central European Summer Time"
+  ],
+  [
+   "CPU",
+   "Central processing unit"
+  ],
+  [
+   "CRE",
+   "CodeRankEmbed (embedding model; table label)"
+  ],
+  [
+   "dTLB",
+   "Data translation lookaside buffer"
+  ],
+  [
+   "FAISS",
+   "Facebook AI Similarity Search (library)"
+  ],
+  [
+   "FiQA",
+   "Financial Opinion Mining and Question Answering (dataset)"
+  ],
+  [
+   "GCSN",
+   "Six-language subset of the CodeSearchNet test splits (internal name)"
+  ],
+  [
+   "GPU",
+   "Graphics processing unit"
+  ],
+  [
+   "HNSW",
+   "Hierarchical navigable small world (graph)"
+  ],
+  [
+   "ISA",
+   "Instruction set architecture"
+  ],
+  [
+   "IVF",
+   "Inverted file (index)"
+  ],
+  [
+   "LVQ",
+   "Locally adaptive vector quantisation"
+  ],
+  [
+   "MRR",
+   "Mean reciprocal rank"
+  ],
+  [
+   "MS MARCO",
+   "Microsoft Machine Reading Comprehension (dataset)"
+  ],
+  [
+   "MTEB",
+   "Massive Text Embedding Benchmark"
+  ],
+  [
+   "nDCG",
+   "Normalised discounted cumulative gain"
+  ],
+  [
+   "NEON",
+   "Arm Advanced SIMD extension"
+  ],
+  [
+   "PQ",
+   "Product quantisation"
+  ],
+  [
+   "RSS",
+   "Resident set size"
+  ],
+  [
+   "ScaNN",
+   "Scalable Nearest Neighbors (library)"
+  ],
+  [
+   "SE",
+   "Standard error"
+  ],
+  [
+   "SHA",
+   "Secure Hash Algorithm"
+  ],
+  [
+   "SIMD",
+   "Single instruction, multiple data"
+  ],
+  [
+   "SOAR",
+   "Spilling with orthogonality-amplified residuals (ScaNN)"
+  ],
+  [
+   "SQ8",
+   "8-bit scalar quantisation"
+  ],
+  [
+   "SVS",
+   "Scalable Vector Search (Intel)"
+  ],
+  [
+   "TLB",
+   "Translation lookaside buffer"
+  ],
+  [
+   "vCPU",
+   "Virtual CPU"
+  ],
+  [
+   "VM",
+   "Virtual machine"
+  ]
+ ]
+}

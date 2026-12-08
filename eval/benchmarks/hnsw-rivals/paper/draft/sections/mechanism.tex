@@ -1,0 +1,110 @@
+\section{Why the binary walk is faster}\label{sec:mechanism}
+
+This section reports a separate, post hoc result about binary HNSW implementations. It is not part of the replication
+of Section~\ref{sec:replication}: only one of the six dev-fastest libraries there is a binary HNSW, and the hardware
+counters below compare our walk with FAISS binary HNSW only. At equal settings on the same codes, on sets of 7k to 1M
+vectors, our walk is faster than FAISS and USearch binary HNSW. On MS MARCO at a fixed $ef$, FAISS computes slightly fewer
+distances than our walk but executes more instructions per distance.
+
+\subsection{Equal settings}\label{sec:equal}
+
+On the seven main-study sets (7k to 1M vectors), at equal settings on the same codes, FAISS and USearch binary HNSW
+took \nm{post-eqb-min}--\nm{post-eqb-max}\X as long as our walk to generate candidates (geometric mean \nm{post-eqb-gm},
+\nm{post-eqb-n} comparisons). These runs came after the main study's held-out run and used its held-out queries on the
+three AWS CPUs, with five rounds and one model per set kind. We added per-query clocks around each stage of the
+generator comparison at $C = 400$, $H = 100$. We also built the four library graph families at our build ($M = 64$,
+$ef_{\text{construction}} = 800$). Our walk ran at a fixed $ef$, without its adaptive rule, early termination or
+huge pages. Each comparison therefore holds the codes, the graph-construction parameters and $ef$ fixed and reads the
+generator clock alone. Equal parameters do not make the graphs identical: each library builds its own graph, and we did
+not compare their edges. hnswlib and FAISS HNSW walk the same kind of graph with 768-dimensional float32 distances and took
+\nm{post-eqf-min}--\nm{post-eqf-max}\X as long (geometric mean \nm{post-eqf-gm}). That gap is mostly the cost of the
+distance function, and it buys candidates of higher quality at small budgets (Section~\ref{sec:generators}). All
+\nm{post-eq-n} library graph comparisons took longer than our walk.
+
+\subsection{Data structures and counters}\label{sec:counters}
+
+\paragraph{Queues.} Reading the sources shows two differences in the data structures. Our walk keeps its candidate and
+result queues as one bucket per integer Hamming distance (0 to 512); because a 512-bit distance has only 513 values, a push is
+$O(1)$ and a pop amortised $O(1)$;
+FAISS and USearch keep binary heaps. Our exact scan selects the best $C$ from a histogram of the 513 possible distances.
+FAISS binary flat keeps a binary heap of size $C$ by default, and its counting variant (\texttt{use\_heap = false})
+was not enabled in our harness. A run on the M3 Max measured both differences (held-out, $C = 400$, generator clock,
+five rounds, every set with one model per set kind; Table~\ref{tab:mechanism}a). With binary heaps instead of buckets,
+our walk takes \nm{mech-hb-fixed}\X as long at fixed $ef$ and \nm{mech-hb-adapt}\X with its adaptive rule. FAISS binary
+HNSW at the same build and $ef$ takes \nm{mech-fb}\X as long as our walk with buckets and still \nm{mech-fh}\X as long
+as our walk with heaps. On a log scale the queues therefore account for about \nm{mech-share}\% of the gap on the M3
+Max, and the rest lies elsewhere. For the flat scan, the counting top-$k$ of FAISS is \nm{mech-flat-hc}\X faster than
+its default heap, and our scan is still \nm{mech-flat-co}\X faster than the counting variant. The pipeline comparison
+of the main study used the default heap, so it understates what FAISS binary flat can do on the small sets
+(Section~\ref{sec:losses}).
+
+\paragraph{Counters.} The hardware counters are consistent with fewer instructions and branch misses per distance in
+our walk, not with fewer distances. On MS MARCO dev, with the same codes, $M = 64$ builds and a fixed $ef = 400$,
+\texttt{perf stat} counted each process over the full dev split and over one query. Table~\ref{tab:mechanism}b gives
+the difference per query. Our walk computes slightly more Hamming distances than FAISS (\nm{perf-ndis-ours} against
+\nm{perf-ndis-faiss} per query). FAISS executes \nm{perf-ins-x-intel}--\nm{perf-ins-x-amd}\X as many instructions, has
+\nm{perf-br-x-intel}--\nm{perf-br-x-arm}\X as many branch misses and takes \nm{perf-cyc-x-intel}--\nm{perf-cyc-x-amd}\X
+as many cycles. That is \nm{perf-ipd-faiss-min}--\nm{perf-ipd-faiss-max} instructions per distance against
+\nm{perf-ipd-ours-min}--\nm{perf-ipd-ours-max} for ours, whose count includes its JavaScript call. Our walk filters
+visited nodes without branches, scores a whole neighbour list in one batch and keeps bucket queues. The counters are
+consistent with these choices, but apart from the queues they do not measure the share of each one
+(Appendix~\ref{app:kernels} gives a profile).
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{Similar distance counts, fewer instructions.} (a) Generator-time ratios, other system / ours (above 1:
+ours is faster). Equal settings: post-freeze, held-out, seven main-study sets, three AWS CPUs, same codes, build and
+$ef$. M3 Max: post hoc, held-out, $C = 400$; $n$ = sets. (b) \texttt{perf stat} per query, MS MARCO 1M dev, same
+codes, $M = 64$, fixed $ef = 400$; cycles and instructions in millions, branch misses in thousands. Ours includes its
+JavaScript call and shared stages; FAISS ran with the ported SIMD shared path.}\label{tab:mechanism}
+\begin{tabular}{llrrr}\toprule
+\multicolumn{5}{l}{(a) Generator time, ratio to ours}\\\midrule
+Comparison & Setting & Geo. mean & Range & $n$\\\midrule
+FAISS and USearch binary HNSW / our walk & equal settings & \nm{post-eqb-gm} & \nm{post-eqb-min}--\nm{post-eqb-max} & \nm{post-eqb-n}\\
+hnswlib and FAISS HNSW float32 / our walk & equal settings & \nm{post-eqf-gm} & \nm{post-eqf-min}--\nm{post-eqf-max} & \nm{post-eqf-n}\\
+our walk with heaps / with buckets, fixed $ef$ & M3 Max & \nm{mech-hb-fixed} & \nm{mech-hb-fixed-min}--\nm{mech-hb-fixed-max} & \nm{mech-n}\\
+our walk with heaps / with buckets, adaptive & M3 Max & \nm{mech-hb-adapt} & \nm{mech-hb-adapt-min}--\nm{mech-hb-adapt-max} & \nm{mech-n}\\
+FAISS binary HNSW / our walk with buckets & M3 Max & \nm{mech-fb} & \nm{mech-fb-min}--\nm{mech-fb-max} & \nm{mech-n}\\
+FAISS binary HNSW / our walk with heaps & M3 Max & \nm{mech-fh} & \nm{mech-fh-min}--\nm{mech-fh-max} & \nm{mech-n}\\
+FAISS binary flat, heap / counting top-$k$ & M3 Max & \nm{mech-flat-hc} & \nm{mech-flat-hc-min}--\nm{mech-flat-hc-max} & \nm{mech-n}\\
+FAISS binary flat, counting / our scan & M3 Max & \nm{mech-flat-co} & \nm{mech-flat-co-min}--\nm{mech-flat-co-max} & \nm{mech-n}\\\bottomrule
+\end{tabular}
+
+\vspace{6pt}
+\begin{tabular}{llrrrrr}\toprule
+\multicolumn{7}{l}{(b) \texttt{perf stat} per query}\\\midrule
+CPU & Walk & Distances & Cycles (M) & Instr. (M) & Br. misses (k) & Instr./distance\\\midrule
+\inputtable{tables/perf.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+\subsection{Shared stages and the code width}\label{sec:shared}
+
+\paragraph{Common kernels.} With common SIMD kernels in the shared stages, the fastest library generator that keeps
+99\% still took \nm{st-next-min}--\nm{st-next-max}\X as long as ours in total, on the two replication sets (0.5M and
+1M vectors). In the main study's generator comparison, the libraries' scalar shared path had taken
+\nm{post-shared-x-min}--\nm{post-shared-x-max}\X as long as our SIMD kernels (Appendix~\ref{app:compA}). We ported our
+SIMD kernels to the libraries' shared C++ path (int8 dot products, float16 widening and 16-row float64 dot products,
+with byte-identical retained lists) and ran the generator comparison at $C = 400$ on both replication sets. Our walk
+ran preloaded with its production adaptive rule. The library graphs used their replication builds, FAISS binary flat
+its counting top-$k$, and every graph an effort of 400 (one instance per CPU type, five rounds;
+Appendix~\ref{app:kernels}). The shared stages then cost the libraries \nm{st-shared-min}--\nm{st-shared-max}\X what
+they cost ours, so the kernel gap is gone.
+
+\paragraph{The int8 screen.} The int8 screen saves time. We added a switch that skips the int8 stage in both harnesses:
+no int8 reads and no sort, and every candidate goes to the float16 rescoring in generator order. Without the screen the
+query was slower in \nm{byp-slower} of \nm{byp-n} system--set--CPU cases, ours by
+\nm{byp-ours-min}--\nm{byp-ours-max}~\us{}, with the same retained quality. A float16 refine for the libraries changes little: the refining dev-fastest libraries of the
+replication changed their time by \nm{f16-tmin}--\nm{f16-tmax}\X and their retained share by at most \nm{f16-qmax}
+with float16 rows in the refine step (Appendix~\ref{app:checks}).
+
+\paragraph{Code width.} Wider codes would close most of the small-budget gap of Section~\ref{sec:generators}. Our codes
+take the sign of the first 512 of 768 dimensions, and none of the three models reports training for nested dimensions
+(Section~\ref{sec:related}). A post hoc check of quality only scanned each code exactly and rescored every candidate
+with the float32 cosine, so the code was the only difference: any loss against exact search comes from documents that
+the code does not admit, the first part of Lemma~\ref{lem:admission} (Appendix~\ref{app:codeablation}). With 768-bit codes,
+\nm{ca-sign768-100} of \nm{ca-cells} set--model cells meet $\fr = 0.99$ by the bound at $C = 100$, against
+\nm{ca-sign512-100} with our 512-bit codes, and \nm{ca-sign768-400} against \nm{ca-sign512-400} at $C = 400$. The gain
+is largest for bge-base-en-v1.5 on the code sets and for FiQA. A random orthogonal rotation before the 512-bit cut does
+not recover it (\nm{ca-rot512-100} cells at $C = 100$), while keeping all dimensions does; one rotation does not rule out
+a learned one. A 768-bit code costs 50\% more code memory and Hamming work per candidate, and we did not time it. It is
+the first change we would test in the product.

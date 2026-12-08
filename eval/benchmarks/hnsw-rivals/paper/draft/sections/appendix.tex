@@ -1,67 +1,328 @@
 \input{sections/deviations}
+\input{sections/app-protocol}
 
+% ------------------------------------------------------------------------------------------------ C
 \section{Power of the primary comparisons}\label{app:power}
 
-\begin{table}[h]\centering\scriptsize
-\caption{The \nm{nprimary} primary pairs, fixed on dev before the freeze: our time and the rival's at
-$\fr = 0.99$ on dev, held-out cluster count, the cluster-bootstrap standard error of the mean quality
-difference scaled to held-out, and the power at a true difference of 0 for $\delta = \nm{delta}$
-(analytic and by simulation, 2,000 draws).}\label{tab:power}
-\begin{tabular}{lllrrrrrrr}\toprule
-CPU & Set & Model & Rival & Ours \us{} & Rival \us{} & Clusters & SE & Power & Power (sim)\\\midrule
+Table~\ref{tab:power} gives the power of each primary pair. Some pairs repeat one quality comparison, because our
+result lists are byte-identical on every CPU and the library's frozen configuration is often the same on two or three
+CPUs (Quora with jina against FAISS binary HNSW on all three CPUs; Quora with CodeRankEmbed against USearch binary HNSW
+on Intel and AMD). The family therefore holds fewer distinct quality tests than pairs, and Holm over the pairs is
+conservative for them.
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{Power at a true difference of 0 is \nm{powermin-a} to \nm{powermax}.} The \nm{nprimary} primary pairs,
+fixed on dev before the freeze: our time and the library's at $\fr = 0.99$ on dev, held-out cluster count, the
+cluster-bootstrap standard error of the mean quality difference scaled to held-out, and the power at a true difference
+of 0 for $\delta = \nm{delta}$ (analytic and by simulation, 2,000 draws). A pair below 0.8 is
+descriptive.}\label{tab:power}
+\begin{tabular}{llllrrrrrr}\toprule
+CPU & Set & Model & Library & Ours \us{} & Library \us{} & Clusters & SE & Power & Power (sim)\\\midrule
 \inputtable{tables/power.tex}
 \bottomrule\end{tabular}
 \end{table}
 
-\section{Comparison (B) at the other fractions}\label{app:fractions}
+% ------------------------------------------------------------------------------------------------ D
+\section{Pipeline comparison per cell}\label{app:fractions}
 
+Tables~\ref{tab:headline099}, \ref{tab:headline098} and~\ref{tab:headline0995} give every cell of the main-study
+pipeline comparison at the three fractions, and Table~\ref{tab:fastestrival} names the dev-fastest library of each
+cell at $\fr = 0.99$. All of it is exploratory (Section~\ref{sec:scale}).
+
+\paragraph{The same cells at every fraction.} The cells behind each fraction differ, because points exist or meet the
+fraction in different cells. Over the \nm{common-n} cells that have a pair at all three fractions, the geometric mean
+is \nm{common-gm-098} at $\fr = 0.98$, \nm{common-gm-099} at 0.99 and \nm{common-gm-0995} at 0.995: the libraries gain as
+the target loosens.
+
+\paragraph{Per CPU.} Over all CPUs and sets, the geometric mean of the ratio at $\fr = 0.99$ is \nm{gm-all-099}
+(\nm{gmn-all-099} cells, ours faster by point estimate in \nm{wins-all-099}). Per CPU it is \nm{gm-intel-099} (Intel),
+\nm{gm-amd-099} (AMD), \nm{gm-arm-099} (Graviton4), \nm{gm-box-099} (EPYC Milan VM, reduced grid) and \nm{gm-mac-099}
+(M3 Max, reduced grid). At $\fr = 0.995$ it is \nm{gm-all-0995}, but that mean leaves out the \nm{ours-nopoint-0995}
+cells where ours has no point, and it includes \nm{ours-miss-0995} cells where our point misses $\fr$ on held-out (of
+\nm{cells-0995}; the ``both meet'' row of Table~\ref{tab:headline0995} excludes them). At $\fr = 0.99$ ours has no
+point in \nm{ours-nopoint-099} cells (FiQA with CodeRankEmbed). The four code sets GCSN-7k, GCSN-20k, GCSN-140k and
+GCSN-1M share one query set, so their cells are four sizes of one test, not four independent tests; the geometric
+means are descriptive. On the AWS CPUs the large sets are mostly faster and the small code sets mostly slower, while
+some middle cells change sign between CPUs (FiQA with bge: \nm{fiqa-bge-intel} on Intel, \nm{fiqa-bge-amd} on AMD,
+\nm{fiqa-bge-arm} on Graviton4).
+
+\headlinetable{0.99}{099}
 \headlinetable{0.98}{098}
 \headlinetable{0.995}{0995}
 
-\begin{table}[h]\centering\scriptsize
-\caption{The rival in each cell of Table~\ref{tab:headline099}: the rival that was fastest on dev at $\fr = 0.99$.}\label{tab:fastestrival}
-\setlength{\tabcolsep}{3pt}
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{The dev-fastest library of each cell.} The library that was fastest on dev at $\fr = 0.99$, in each
+cell of Table~\ref{tab:headline099}.}\label{tab:fastestrival}
+\setlength{\tabcolsep}{1.5pt}
 \begin{tabular}{ll*{5}{l}}\toprule
 Set & Model & \inputtable{tables/headline-cols.tex}\\\midrule
 \inputtable{tables/fastest-rival-099.tex}
 \bottomrule\end{tabular}
 \end{table}
 
-\section{Comparison (A) on every CPU}\label{app:compA}
+% ------------------------------------------------------------------------------------------------ E
+\section{Generator comparison per CPU}\label{app:compA}
 
-Tables~\ref{tab:compA-intel}--\ref{tab:compA-mac} give comparison (A) per CPU.
-The full grid (every budget and both efforts, every set and model) is in \texttt{RESULTS-paper.md}
-in the release.
+\paragraph{One budget, one model per set kind.} Figure~\ref{fig:compA} and Tables~\ref{tab:compA-intel}--\ref{tab:compA-mac}
+show the generators at $C = 400$, $H = 100$, each at its smaller declared effort, with CodeRankEmbed on the code sets
+and bge-base-en-v1.5 on the BEIR sets. Under the same int8 screen and the same float16 rescoring, retained quality
+depends on the generator only through its 400 candidates. In this slice, every graph generator and every flat scan
+keeps at least \nm{A400-min-graphflat}\% of exact quality on every set and CPU (lowest values: our walk
+\nm{A400-min-ours_walk}\%, our scan \nm{A400-min-ours_scan}\%, FAISS binary HNSW \nm{A400-min-faiss_bin_hnsw}\%, USearch
+binary HNSW \nm{A400-min-usearch_b1_rescore}\%). The two partition generators do not at their smaller effort: FAISS
+RaBitQ-IVF keeps \nm{A400-lo-faiss_rabitq_ivf}--\nm{A400-hi-faiss_rabitq_ivf}\% and ScaNN
+\nm{A400-lo-scann}--\nm{A400-hi-scann}\% of exact quality. Among the generators that keep at least 99\%, one of our two
+generators is the fastest in all \nm{A-oursbest} of \nm{A-n} (CPU, set) cells, and the next such generator takes
+\nm{A-min} to \nm{A-max}\X as long (geometric mean \nm{A-gm}).
 
-\compAtable{intel}{Intel Xeon 6975P-C}
-\compAtable{amd}{AMD EPYC 9R45}
+\paragraph{The scalar-rescoring estimate.} Part of this margin is our faster implementation of the shared steps
+(Appendix~\ref{app:gengrid}). From the change in time between $H = 50$ and $H = 1000$ at $C = 1000$, where the
+candidates are fixed, one rescored vector costs a median \nm{rescore-ours-intel}~\us{} in ours and
+\nm{rescore-riv-intel}~\us{} in the shared C++ path on Intel (\nm{rescore-x-intel}\X), \nm{rescore-x-amd}\X{} on AMD
+and \nm{rescore-x-arm}\X{} on Graviton4. With the rescoring difference removed by this per-vector estimate, on the
+three AWS CPUs, ours is still the fastest in \nm{A-adj-ours} of \nm{A-adj-n} cells, and the next generator takes at
+least \nm{A-adj-min}\X as long (geometric mean \nm{A-adj-gm}). The int8 screen difference is not removed, so the
+generator margin alone is smaller still. The post-freeze stage clocks measure the shared stages directly: they took a
+median \nm{post-shared-ours-intel}~\us{} in our implementation and \nm{post-shared-riv-intel}~\us{} in the libraries'
+C++ path on Intel (\nm{post-shared-x-intel}\X), \nm{post-shared-x-amd}\X{} on AMD and \nm{post-shared-x-arm}\X{} on
+Graviton4. The estimated gap is real and of that size. The post hoc runs with common SIMD kernels remove it
+(Section~\ref{sec:shared}).
+
+\paragraph{Every model, budget and effort.} Over the full grid (\nm{Aall-n} cells of CPU, set, model and budget in
+which at least one generator keeps 99\%), whenever one of our generators keeps 99\%, it is the fastest generator that
+does (\nm{Aall-exc} exceptions). In \nm{Aall-noours} cells, however, only library generators keep 99\%:
+\nm{Aonly-small} of the \nm{Atot-small} cells with $C \le 200$, \nm{Aonly-400} of \nm{Atot-400} at $C = 400$ and
+\nm{Aonly-1000} of \nm{Atot-1000} at $C = 1000$. Most of them pair a code set with bge-base-en-v1.5, or FiQA with
+CodeRankEmbed. There the 512-bit sign codes rank the true neighbours too low for a small candidate budget, and the
+float32 graphs (hnswlib, FAISS HNSW), whose candidates come from full-precision distances, keep 99\% where ours do not.
+Across the full grid, the lowest retained quality at $C = 400$, $H = 100$ is \nm{Aall-min-ours_walk}\% for our walk,
+\nm{Aall-min-ours_scan}\% for our scan, \nm{Aall-min-faiss_bin_hnsw}\% for FAISS binary HNSW,
+\nm{Aall-min-hnswlib_f32}\% for hnswlib and \nm{Aall-min-scann}\% for ScaNN.
+
+\paragraph{Generator speed.} Our exact scan is the faster of our two generators up to 22k vectors on every CPU (the
+walk takes \nm{A400-ws-small-min}--\nm{A400-ws-small-max}\X as long). On FiQA and GCSN-140k the walk is faster on the
+x86 CPUs and the M3 Max (\nm{A400-ws-mid-min}--\nm{A400-ws-mid-max} of the scan's time) and slower on Graviton4
+(\nm{A400-ws-mid-arm-min}--\nm{A400-ws-mid-arm-max}\X); above 150k vectors only the walk runs. The library binary graphs
+(FAISS binary HNSW, USearch binary HNSW) take \nm{A400-bw-min}--\nm{A400-bw-max}\X as long as our walk at the same
+budget. This compares the generators as built and configured here: graph density, adaptive effort, page policy and
+shared-step speed all differ (Appendix~\ref{app:gengrid}). Section~\ref{sec:equal} compares them at equal settings. On
+the smallest set, the post-freeze stage clocks show that FAISS binary flat takes \nm{post-fs-min} to
+\nm{post-fs-max}\X as long as our scan to generate candidates, for the same exact Hamming scan of the same codes, on
+the three AWS CPUs; Section~\ref{sec:counters} measures how much of the gap its default heap selection accounts for.
+
+\paragraph{The int8 screen.} With our walk at $C = 400$, rescoring all 400 candidates ($H = C$; the int8 scores are still
+computed and sorted, but no candidate is removed) takes a median \nm{screen-med}\X as long as screening to $H = 100$
+(10th--90th percentile \nm{screen-p10}--\nm{screen-p90} over \nm{screen-n} CPU--set--model--effort cells), and retained
+quality changes by $\nm{screen-qmin}$ to $\nm{screen-qmax}$. This measures the cost of rescoring 400 instead of 100
+vectors, not the cost of the int8 stage itself, which no arm of the main study removes; the post hoc bypass of
+Section~\ref{sec:shared} measures it.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/compA.pdf}
+\caption{\textbf{Our generator is fastest on every set and CPU.} Generator comparison, held-out, per CPU: \us{} per
+query of each generator plus the shared int8 screen and rescoring (each in its own implementation), $C = 400$,
+$H = 100$, smaller declared effort, one model per set kind. One column per set, ordered by size; the columns are not a
+scaling curve. ScaNN and the partition generators keep far less than 99\% of exact quality at this effort
+(Tables~\ref{tab:compA-intel}--\ref{tab:compA-mac}); FAISS RaBitQ is in the tables only.}\label{fig:compA}
+\end{figure}
+
+\compAtable{intel}{Intel}
+\compAtable{amd}{AMD}
 \compAtable{arm}{Graviton4}
-\compAtable{box}{EPYC Milan (box)}
-\compAtable{mac}{Apple M3 Max}
+\compAtable{box}{the EPYC Milan VM}
+\compAtable{mac}{the M3 Max}
 
+\noindent The full grid (every budget and both efforts, every set and model) is in \texttt{RESULTS-paper.md} in the
+release.
+
+% ------------------------------------------------------------------------------------------------ F
+\section{Post-freeze rerun on Quora and GCSN-1M, and the slow rounds}\label{app:post}
+
+\paragraph{Slow rounds in the main study.} Counting a round as slow when its median exceeds 3\X the fastest
+round of the same point, \nm{slow-ours} of our \nm{rounds-ours} timed rounds (\nm{slow-ours-pct}\%) are slow, all on
+Quora and GCSN-1M, some by a factor of several hundred; none of the \nm{rounds-riv} library rounds is. The slow rounds
+cluster on a few machine instances. Every record of the post-freeze runs counts the major page faults of its timed
+pass. Our cascade had \nm{post-slow-ours} slow rounds in \nm{post-rounds-ours}, the libraries \nm{post-slow-riv} in
+\nm{post-rounds-riv}. Every slow round of ours had at least \nm{post-slow-faults-min} major page faults in its timed
+pass (median \nm{post-slow-faults-med}), against a median of \nm{post-fast-faults-med} in our other rounds. In the
+generator comparison the stage clocks place the extra time of \nm{post-slowA-rescore} of the \nm{post-slowA-n} slow
+rounds in the full-vector rescoring (the float16 vector file) and of the other \nm{post-slowA-int8} in the int8 screen
+(the int8 rows); the generator is never the slow stage. Section~\ref{sec:faults} gives the mechanism.
+
+\paragraph{The main-study tail.} The source of the main-study tail (Section~\ref{sec:losses}) is not established. The
+JavaScript part of our timed call (the native calls take a median of \nm{postb-native-med}\% of it) and the page cache
+are candidates that we did not test.
+
+\paragraph{The pipeline rerun.} On Quora and GCSN-1M we reran our frozen point and the library fastest on dev at
+$\fr = 0.99$, with the CPU's $R$ rounds (Table~\ref{tab:postb}). The geometric mean of the ratio over the \nm{postb-n}
+cells is \nm{postb-gm} (ours faster by point estimate in \nm{postb-wins}). The native calls of our cascade take
+\nm{postb-native-min}--\nm{postb-native-max}\% of its timed query (median \nm{postb-native-med}\%); the rest is
+JavaScript orchestration and metadata reads. Our shipped default ($S_1 = 400$) takes
+\nm{postb-default-tmin}--\nm{postb-default-tmax}\X the time of our frozen point: more where the frozen point uses a
+smaller $S_1$ (below the product floor), less on GCSN-1M with bge, where the frozen point uses $S_1$~=~\nm{csn1m-bge-s1} and
+the default retains only \nm{postb-default-qmin} of exact quality, below $\fr = 0.99$.
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{The large-set pattern holds in a rerun with page-fault counts.} Post-freeze pipeline comparison,
+held-out, $\fr = 0.99$, Quora and GCSN-1M: library / our latency of the rerun (median over rounds, 95\% bootstrap
+interval), our slow rounds, the native share of our time, and our shipped default ($S_1 = 400$) as time relative to our
+frozen point / retained share.}\label{tab:postb}
+\begin{tabular}{llllrrrl}\toprule
+CPU & Set & Model & Library & Ratio & Slow & Native & Default\\\midrule
+\inputtable{tables/post-b.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------------------------ G
+\section{Code ablation}\label{app:codeablation}
+
+Table~\ref{tab:codeablation} gives the post hoc code ablation of Section~\ref{sec:shared} at every budget.
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{768-bit codes meet 99\% at smaller budgets in more cells.} Post hoc code ablation, held-out, exact
+Hamming scan then float32 rescoring of all $C$ candidates: cells (of \nm{ca-cells} set--model pairs) that meet
+$\fr = 0.99$ by the bound, and in brackets the lowest retained share over the cells. Quality only; not
+timed.}\label{tab:codeablation}
+\begin{tabular}{rllll}\toprule
+$C$ & sign, first 512 (ours) & sign, all 768 & rotation, first 512 & rotation, all 768\\\midrule
+\inputtable{tables/code-ablation.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------------------------ H
+\section{Float16 refine, Hamming ties, recall at document level and the self-match check}\label{app:checks}
+
+\paragraph{Float16 refine for the libraries.} The refining dev-fastest libraries of the replication (FAISS HNSW-SQ8 on
+AMD, FAISS binary HNSW on Graviton4) ran their frozen points with the float16 rows instead of the float32 originals in
+the refine step (\nm{f16-n} cases, held-out, post hoc). Their time changed by a factor of
+\nm{f16-tmin}--\nm{f16-tmax} and their retained share by at most \nm{f16-qmax}. In these cases the refine
+representation does not account for the pipeline results.
+
+\paragraph{Hamming ties (dev only).} Sign codes produce many equal Hamming distances. On GCSN-7k dev with
+CodeRankEmbed, the run of tied candidates crosses the stage-1 cut at $C = 400$ on \nm{ties-cross}\% of queries.
+Changing the order inside tie runs changes the retained candidate set on about \nm{ties-set}\% of queries, the top-10
+documents on about \nm{ties-top10}\%, and MRR@10 by at most \nm{ties-mrr} over \nm{ties-orders} random tie orders. This analysis
+ran on dev before the freeze, with vectors from an earlier embedding run of the same model.
+
+\paragraph{Recall at document level.} On the code sets several vectors map to one document, so vector-level recall
+could understate how well the top-10 documents agree. Document-level recall@10 (the top-10 documents against the exact
+top-10 documents) gives the same picture as vector-level recall: \nm{recdoc-low} of \nm{recdoc-n} distinct points of
+ours fall below 0.9, the lowest at \nm{recdoc-min}. The vector-to-document mapping therefore does not account for the
+gap between recall and retrieval quality. A second candidate, that a near neighbour that is not relevant can be replaced
+by another without changing MRR@10 or nDCG@10, was not measured. Kuffo et al.~\cite{kuffo2026semantic} find that queries with
+few relevant documents among their nearest neighbours are common in embedding sets, which makes this candidate
+plausible. The cause of the gap is not established.
+
+\paragraph{The self-match check.}\label{app:selfmatch} The replication plan applies the self-match rule of Quora to any
+query id that is also a corpus id. MS MARCO query and passage ids share one number range, so for \nm{sm-n} of the
+\nm{rep-msm-nq} queries the rule removed the passage whose id equals the query id, for every system and for exact
+search. None of these passages is relevant to its query, but the rule was meant for Quora and has no purpose here. A
+post hoc check with the rule off changes no top-10 list of any frozen point (\nm{sm-top10} of the held-out lists), no
+exact-search quality, no dev selection or library, and no test result.
+
+% ------------------------------------------------------------------------------------------------ I
 \section{Memory and cold start}\label{app:mem}
 
-\memtable{quora}{Quora, bge-base-en-v1.5}
-\memtable{dall}{dall, CodeRankEmbed}
+\paragraph{Method.} Every timed job records the resident set size after loading and after the timed pass (on Linux
+from \texttt{/proc}, on macOS from the task's physical footprint as well). A separate \emph{cold} job per frozen point
+starts a new process after the page cache is dropped (\texttt{drop\_caches} on Linux, \texttt{purge} on macOS) and
+measures index load time and the first query. Memory is resident memory after the timed pass: on Linux \texttt{Rss}
+(anonymous and file-backed pages, so memory-mapped index files count when touched). Libraries that refine with the
+float32 originals hold them in the harness ($n \times 768 \times 4$ bytes), as their library would. We do not report
+memory on the M3 Max: the library harness reads the float32 originals through temporary buffers, and macOS keeps those
+freed pages in the process footprint, which inflates the library numbers there. The same read path makes the cold
+start of the refining libraries include a buffered copy of the originals, which a production server could avoid by
+mapping them; we report cold start as measured and treat it as indicative.
 
+\paragraph{Memory at 1M vectors.} Table~\ref{tab:mem-csn1m} shows memory and cold start at 1M vectors on the Linux
+machines (Quora and GCSN-140k in Tables~\ref{tab:mem-quora} and~\ref{tab:mem-dall}). Our cascade holds the graph, the
+codes, the int8 rows and the float16 vectors, memory-mapped from its index files, plus the Node.js runtime:
+\nm{mem-ours-intel}~GiB on Intel (\nm{mem-ours-amd} on AMD, \nm{mem-ours-arm} on Graviton4), more than
+\nm{mem-smaller-intel} of the \nm{mem-nriv-intel} library points on Intel (exact search not counted). Resident memory
+also holds harness data (vector keys, id maps, queries and output buffers), different for each harness. The index files
+account for about \nm{mem-index-ours}~GiB of our resident memory. The rest (about \nm{mem-unattr-ours}~GiB) is not
+attributed; it includes the Node.js runtime and heap. The smallest is USearch int8 at \nm{mem-rivalmin-intel}~GiB; the
+libraries that refine with float32 originals use \nm{mem-refine-min-intel}--\nm{mem-refine-max-intel}~GiB, and FAISS
+HNSW-SQ8 \nm{mem-rivalmax-intel}~GiB.
+
+\paragraph{Cold start.} Our cold start (load plus first query after the page cache is dropped) is
+\nm{cold-ours-intel}~s on Intel against \nm{cold-rivalmin-intel}--\nm{cold-rivalmax-intel}~s for the libraries. The two
+measure different work: our index maps its int8 rows and float16 vectors lazily, so most of its reads fall on later
+queries, while the libraries read and normalise their float32 originals before the first query. We report the numbers
+but draw no conclusion from them.
+
+\memtable{csn1m}{GCSN-1M, CodeRankEmbed}
+\memtable{quora}{Quora, bge-base-en-v1.5}
+\memtable{dall}{GCSN-140k, CodeRankEmbed}
+
+% ------------------------------------------------------------------------------------------------ J
 \section{Tuning budget and build cost}\label{app:extra}
 
-\begin{table}[h]\centering\scriptsize
-\caption{Tuning budget: distinct comparison-(B) configurations per set and model in the dev sweep
-(including the widened IVF and ScaNN grids), per AWS CPU. Empty: the system does not run on that CPU.}\label{tab:tuning}
+\paragraph{Tuning budget.} The dev selection gave each system its own declared grid (Table~\ref{tab:tuning}): up to
+\nm{tune-max} configurations per set and model for the graph families with refine, and \nm{tune-ours} for our cascade.
+Our production defaults were tuned earlier on the GCSN-7k dev queries, outside this study.
+
+\paragraph{Build cost.} Table~\ref{tab:build} lists build cost at 1M vectors. Our build took \nm{build-ours-s}~s
+(\nm{build-ours-h}~hours) of wall time on one thread with a peak of \nm{build-ours-peak}~GB, the longest wall time of any
+build (the longest library build took \nm{build-rival-max-s}~s on \nm{build-threads} threads). In core-seconds,
+\nm{build-n-exceed} library families exceed our build at their largest configuration. The peak of
+\nm{build-peak-common}~GB shared by most library builds is the harness's input buffer, not the index. Build cost comes from the builds that produced the timed indexes, which ran concurrently under a
+memory-admission scheduler, so the wall times are indicative only.
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{The dev grids differ in size per family.} Tuning budget: distinct pipeline-comparison configurations
+per set and model in the dev sweep (including the widened IVF and ScaNN grids), per AWS CPU. Empty: the system does
+not run on that CPU.}\label{tab:tuning}
 \begin{tabular}{lrrr}\toprule
-System & Intel & AMD & Graviton\\\midrule
+System & Intel & AMD & Graviton4\\\midrule
 \inputtable{tables/tuning.tex}
 \bottomrule\end{tabular}
 \end{table}
 
-\begin{table}[h]\centering\scriptsize
-\caption{Build cost at 1M vectors (csn1m, CodeRankEmbed), one row per family: the range over its
-build grid. Size is the index file only; the refining rivals also need the float32 originals at serving
-time (3.09~GB at 1M), while our 2.77~GB includes our float16 vector file. Builds ran under a memory-admission scheduler, several at a time, so wall times are
-indicative. Core-seconds = wall time $\times$ threads (an upper bound for the concurrent rival builds).}\label{tab:build}
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{Our single-threaded build takes the longest wall time.} Build cost at 1M vectors (GCSN-1M,
+CodeRankEmbed), one row per family: the range over its build grid. Size is the index file only. The refining
+libraries also need the float32 originals at serving time (\nm{f32-gb-1m}~GB at 1M), while our \nm{size-ours-gb}~GB
+includes our float16 vector file. Builds ran under a memory-admission scheduler, several at a time, so wall times are
+indicative. Core-seconds = wall time $\times$ threads (an upper bound for the concurrent library
+builds).}\label{tab:build}
 \begin{tabular}{lrrrrrr}\toprule
 Family & Builds & Wall s & Threads & Core-s & Size GB & Peak RSS GB\\\midrule
 \inputtable{tables/build.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------------------------ K
+\section{Common kernels and the mechanism check per set}\label{app:kernels}
+
+Table~\ref{tab:strong} gives the post hoc generator comparison with common SIMD kernels of Section~\ref{sec:shared},
+and Table~\ref{tab:mech} the per-set times of the mechanism check of Section~\ref{sec:counters}. A \texttt{perf
+record} profile of FAISS binary HNSW on MS MARCO dev puts \nm{perf-rec-dis-min}--\nm{perf-rec-dis-max}\% of its time in
+its per-candidate Hamming distance call, \nm{perf-rec-loop-min}--\nm{perf-rec-loop-max}\% in the search loop and
+\nm{perf-rec-heap-min}--\nm{perf-rec-heap-max}\% in its heaps (three AWS CPUs).
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{With common SIMD kernels, the libraries' pipelines still take longer.} Post hoc generator comparison,
+held-out, $C = 400$, common SIMD kernels in the shared stages: \us{} per query (median over 5 rounds; in brackets
+generator + shared stages) with the int8 screen ($H = 100$) and without it (``bypass''), for our walk and the fastest
+library generator that keeps 99\% of exact quality. Ratio: library / ours with the screen. Retained: share of exact
+nDCG@10, ours ; library.}\label{tab:strong}
+\setlength{\tabcolsep}{0.9pt}
+\begin{tabular}{llrrlrrrl}\toprule
+CPU & Set & Ours & Ours, bypass & Library & Library & Library, bypass & Ratio & Retained\\\midrule
+\inputtable{tables/strong-a.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{Heaps slow our walk; FAISS stays slower with heaps too.} Post hoc mechanism check on the M3 Max,
+held-out, $C = 400$, $H = 100$: generator time, \us{} per query (median over 5 rounds). Our walk at $ef = 400$, fixed
+(no adaptive rule, early stop or huge pages) or adaptive, with bucket queues or binary heaps; FAISS binary HNSW at
+$M = 64$, efC 800, $ef = 400$. Scan: ours, and FAISS binary flat with its default heap or counting top-$k$.}\label{tab:mech}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l*{8}{r}}\toprule
+ & \multicolumn{4}{c}{Our walk} & FAISS & & \multicolumn{2}{c}{FAISS flat}\\
+Set & fixed, bucket & fixed, heap & adapt., bucket & adapt., heap & HNSW & Our scan & heap & counting\\\midrule
+\inputtable{tables/mech.tex}
 \bottomrule\end{tabular}
 \end{table}

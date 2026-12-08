@@ -1,7 +1,7 @@
 # HNSW rivals paper — harness, frozen points, analysis
 
 The benchmark behind the paper draft in `draft/` (plan: `../PAPER_PLAN.md`; formats: `DESIGN.md`).
-Frozen at commit `f57533b0` (tag `hnsw-rivals-freeze-2026-10-17-v2`); `FREEZE.json` holds the SHA-256 of
+Frozen at commit `ab48ad61` (tag `hnsw-rivals-freeze-2026-10-17-v2`); `FREEZE.json` holds the SHA-256 of
 every frozen file. Held-out results come only from binaries built from that commit.
 
 ## What is where
@@ -23,6 +23,8 @@ every frozen file. Held-out results come only from binaries built from that comm
 | `rep_describe.py`, `rep_pareto.py`, `post_analyze.py` | descriptive additions written after the held-out runs (replication bounds and sensitivity, dev curves, post-freeze runs) |
 | `reproduce.sh` | one entry point: every table, number and figure from the released data and records |
 | `draft/` | the paper: `main.tex`, `sections/`, `mktex.py` (numbers and tables), `figures.py`, `refs.bib` |
+| `draft/sources.py` | measured values that no analysis JSON holds (set sizes, machines, short lists, laptop example, repair jobs, slow-round stages, native reruns), read from the records → `draft/sources.json` (value, file, key) |
+| `draft/word/` | the MDPI Word file, rebuilt from the LaTeX: `bash draft/word/build.sh` (see `draft/word/README.md`) |
 
 ## Rebuild every table and figure
 
@@ -38,9 +40,14 @@ for t in intel amd arm box mac; do
 done; wait
 python -I merge_results.py --parts parts --out RESULTS-paper.md --json results-paper.json
 python -I mem_patch.py --results RESULTS --json results-paper.json
-python -I draft/mktex.py results-paper.json --extra draft/extra.json  # draft/numbers.tex, draft/tables/
-python -I draft/figures.py results-paper.json                         # draft/figures/ (needs matplotlib)
+python -I draft/sources.py --cloud RES_ROOT --sets DATA/sets     # draft/sources.json (only when the records change)
+python -I draft/mktex.py results-paper.json --extra draft/extra.json  # draft/numbers.tex, draft/tables/ (reads
+                                                                      # draft/sources.json, PAPER_PLAN.md, plans/,
+                                                                      # build scripts and git for freeze_check)
+python -I draft/figures.py results-paper.json                         # draft/figures/ (needs matplotlib and the shared
+                                                                      # style eval/paper-style/paperstyle.py)
 cd draft && tectonic main.tex
+bash word/build.sh                                                    # draft/word/*.docx (MDPI format)
 ```
 
 `analyze.py --need-lists FILE` lists the retained-list files the analysis reads (the lowest round of every

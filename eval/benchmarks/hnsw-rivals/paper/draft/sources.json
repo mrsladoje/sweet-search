@@ -1,0 +1,317 @@
+{
+ "cpu-amd": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/ho-amd-1023-1/build-info.json",
+  "key": "cpu_info, 'Model name' (lscpu)",
+  "value": "AMD EPYC 9R45"
+ },
+ "cpu-arm": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/ho-arm-1023-1/build-info.json",
+  "key": "cpu_info, 'Model name' (lscpu)",
+  "value": "Neoverse-V2"
+ },
+ "cpu-box": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/box/build-info.json",
+  "key": "cpu_info, 'Model name' (lscpu)",
+  "value": "AMD EPYC-Milan Processor"
+ },
+ "cpu-box-ncpu": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/box/build-info.json",
+  "key": "ncpu",
+  "value": "8"
+ },
+ "cpu-intel": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/ho-intel-1022-1/build-info.json",
+  "key": "cpu_info, 'Model name' (lscpu)",
+  "value": "Intel Xeon 6975P-C"
+ },
+ "inst-amd": {
+  "file": "~/.ss-eval/hnsw-cloud/rep-ho/hh-amd-i0/machine.txt",
+  "key": "instance-type (and go-ho.sh for the main study)",
+  "value": "c8a.4xlarge"
+ },
+ "inst-arm": {
+  "file": "~/.ss-eval/hnsw-cloud/rep-ho/hh-arm-i0/machine.txt",
+  "key": "instance-type (and go-ho.sh for the main study)",
+  "value": "c8g.4xlarge"
+ },
+ "inst-intel": {
+  "file": "~/.ss-eval/hnsw-cloud/rep-ho/hh-intel-i0/machine.txt",
+  "key": "instance-type (and go-ho.sh for the main study)",
+  "value": "c8i.4xlarge"
+ },
+ "laptop-default": {
+  "file": "~/.ss-eval/hnsw-cloud/mac-laptop.log",
+  "key": "us/query column of the last summary (84.5, rounded half up)",
+  "value": "85"
+ },
+ "laptop-exact": {
+  "file": "~/.ss-eval/hnsw-cloud/mac-laptop.log",
+  "key": "us/query column of the last summary (326.4, rounded half up)",
+  "value": "326"
+ },
+ "laptop-flat": {
+  "file": "~/.ss-eval/hnsw-cloud/mac-laptop.log",
+  "key": "us/query column of the last summary (25.0, rounded half up)",
+  "value": "25"
+ },
+ "laptop-ours": {
+  "file": "~/.ss-eval/hnsw-cloud/mac-laptop.log",
+  "key": "us/query column of the last summary (46.1, rounded half up)",
+  "value": "46"
+ },
+ "laptop-s": {
+  "file": "~/.ss-eval/hnsw-cloud/mac-laptop.log",
+  "key": "'laptop example: N s wall time'",
+  "value": "23"
+ },
+ "mac-mem-gb": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/mac/build-info.json",
+  "key": "cpu_info, hw.memsize / 2^30",
+  "value": "128"
+ },
+ "post-slowA-gen": {
+  "file": "~/.ss-eval/hnsw-cloud/post/hp-*/<set>/<model>/<job>.json",
+  "key": "stage_ns, ours, comparison A: slow rounds whose largest stage increase is gen",
+  "value": "0"
+ },
+ "post-slowA-int8": {
+  "file": "~/.ss-eval/hnsw-cloud/post/hp-*/<set>/<model>/<job>.json",
+  "key": "stage_ns, ours, comparison A: slow rounds whose largest stage increase is screen",
+  "value": "4"
+ },
+ "post-slowA-rescore": {
+  "file": "~/.ss-eval/hnsw-cloud/post/hp-*/<set>/<model>/<job>.json",
+  "key": "stage_ns, ours, comparison A: slow rounds whose largest stage increase is rescore ({'rescore': 12, 'screen': 4})",
+  "value": "12"
+ },
+ "rep-native-invalid": {
+  "file": "~/.ss-eval/hnsw-cloud/rep-ho/hh-*/<set>/<model>/<job>.json",
+  "key": "native-clock reruns marked invalid",
+  "value": "0"
+ },
+ "rep-native-reruns": {
+  "file": "~/.ss-eval/hnsw-cloud/rep-ho/hh-*/<set>/<model>/<job>.json",
+  "key": "records with fault_rule and key.kind = native: 4 rerun, 0 invalid",
+  "value": "four"
+ },
+ "repairjobs": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/hr-*/jobs-expected-repair-heldout-*.json",
+  "key": "len(jobs), summed over 11 files",
+  "value": "2,493"
+ },
+ "set-advtest-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/advtest/set.json",
+  "key": "n_queries.dev",
+  "value": "1,800"
+ },
+ "set-advtest-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/advtest/set.json",
+  "key": "n_docs",
+  "value": "19,210"
+ },
+ "set-advtest-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/advtest/set.json",
+  "key": "n_queries.ho",
+  "value": "1,200"
+ },
+ "set-advtest-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/advtest/set.json",
+  "key": "n_vectors",
+  "value": "21,731"
+ },
+ "set-cqadup-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/cqadup/set.json",
+  "key": "n_queries.dev",
+  "value": "7,887"
+ },
+ "set-cqadup-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/cqadup/set.json",
+  "key": "n_docs",
+  "value": "457,199"
+ },
+ "set-cqadup-forums": {
+  "file": "~/.ss-eval/hnsw-paper/sets/cqadup/set.json",
+  "key": "len(beir.revisions)",
+  "value": "12"
+ },
+ "set-cqadup-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/cqadup/set.json",
+  "key": "n_queries.ho",
+  "value": "5,258"
+ },
+ "set-cqadup-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/cqadup/set.json",
+  "key": "n_vectors",
+  "value": "457,199"
+ },
+ "set-csn1m-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/csn1m/set.json",
+  "key": "n_queries.dev",
+  "value": "3,600"
+ },
+ "set-csn1m-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/csn1m/set.json",
+  "key": "n_docs",
+  "value": "1,003,821"
+ },
+ "set-csn1m-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/csn1m/set.json",
+  "key": "n_queries.ho",
+  "value": "2,400"
+ },
+ "set-csn1m-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/csn1m/set.json",
+  "key": "n_vectors",
+  "value": "1,004,739"
+ },
+ "set-d20k-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/d20k/set.json",
+  "key": "n_queries.dev",
+  "value": "3,600"
+ },
+ "set-d20k-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/d20k/set.json",
+  "key": "n_docs",
+  "value": "19,082"
+ },
+ "set-d20k-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/d20k/set.json",
+  "key": "n_queries.ho",
+  "value": "2,400"
+ },
+ "set-d20k-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/d20k/set.json",
+  "key": "n_vectors",
+  "value": "20,000"
+ },
+ "set-dall-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/dall/set.json",
+  "key": "n_queries.dev",
+  "value": "3,600"
+ },
+ "set-dall-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/dall/set.json",
+  "key": "n_docs",
+  "value": "139,531"
+ },
+ "set-dall-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/dall/set.json",
+  "key": "n_queries.ho",
+  "value": "2,400"
+ },
+ "set-dall-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/dall/set.json",
+  "key": "n_vectors",
+  "value": "140,449"
+ },
+ "set-fiqa-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/fiqa/set.json",
+  "key": "n_queries.dev",
+  "value": "389"
+ },
+ "set-fiqa-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/fiqa/set.json",
+  "key": "n_docs",
+  "value": "57,638"
+ },
+ "set-fiqa-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/fiqa/set.json",
+  "key": "n_queries.ho",
+  "value": "259"
+ },
+ "set-fiqa-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/fiqa/set.json",
+  "key": "n_vectors",
+  "value": "57,638"
+ },
+ "set-gcsn-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/gcsn/set.json",
+  "key": "n_queries.dev",
+  "value": "3,600"
+ },
+ "set-gcsn-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/gcsn/set.json",
+  "key": "n_docs",
+  "value": "6,000"
+ },
+ "set-gcsn-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/gcsn/set.json",
+  "key": "n_queries.ho",
+  "value": "2,400"
+ },
+ "set-gcsn-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/gcsn/set.json",
+  "key": "n_vectors",
+  "value": "6,918"
+ },
+ "set-msm-judged": {
+  "file": "~/.ss-eval/hnsw-paper/sets/msmarco1m/set.json",
+  "key": "beir.subsample (judged)",
+  "value": "7,433"
+ },
+ "set-msm-others": {
+  "file": "~/.ss-eval/hnsw-paper/sets/msmarco1m/set.json",
+  "key": "beir.subsample (all passages minus judged)",
+  "value": "8,834,390"
+ },
+ "set-msmarco1m-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/msmarco1m/set.json",
+  "key": "n_queries.dev",
+  "value": "4,188"
+ },
+ "set-msmarco1m-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/msmarco1m/set.json",
+  "key": "n_docs",
+  "value": "1,000,000"
+ },
+ "set-msmarco1m-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/msmarco1m/set.json",
+  "key": "n_queries.ho",
+  "value": "2,792"
+ },
+ "set-msmarco1m-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/msmarco1m/set.json",
+  "key": "n_vectors",
+  "value": "1,000,000"
+ },
+ "set-quora-dev": {
+  "file": "~/.ss-eval/hnsw-paper/sets/quora/set.json",
+  "key": "n_queries.dev",
+  "value": "6,000"
+ },
+ "set-quora-doc": {
+  "file": "~/.ss-eval/hnsw-paper/sets/quora/set.json",
+  "key": "n_docs",
+  "value": "522,931"
+ },
+ "set-quora-ho": {
+  "file": "~/.ss-eval/hnsw-paper/sets/quora/set.json",
+  "key": "n_queries.ho",
+  "value": "4,000"
+ },
+ "set-quora-vec": {
+  "file": "~/.ss-eval/hnsw-paper/sets/quora/set.json",
+  "key": "n_vectors",
+  "value": "522,931"
+ },
+ "short-ours-A": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/*/<set>/<model>/<job>.json",
+  "key": "sum(short_lists), comparison A, ours, of 4,555,677 lists",
+  "value": "0"
+ },
+ "short-ours-B": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/*/<set>/<model>/<job>.json",
+  "key": "sum(short_lists) / sum(n_queries), round 0, held-out, timed (not cold) records, comparison B, ours, all five machines: 7,200 of 358,944",
+  "value": "2.0"
+ },
+ "short-riv-A": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/*/<set>/<model>/<job>.json",
+  "key": "sum(short_lists) / sum(n_queries), round 0, held-out, timed (not cold) records, comparison A, libraries, all five machines: 2,784 of 22,616,914",
+  "value": "0.012"
+ },
+ "short-riv-B": {
+  "file": "~/.ss-eval/hnsw-cloud/ho-json/*/<set>/<model>/<job>.json",
+  "key": "sum(short_lists), comparison B, lib, of 5,551,590 lists",
+  "value": "0"
+ }
+}

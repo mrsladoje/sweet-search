@@ -1,0 +1,140 @@
+\section{Scale regimes (7k to 1M vectors) and costs}\label{sec:scale}
+
+The main study maps where the cascade is faster across seven sets from 7k to 1M vectors, three models and five CPUs,
+and every speed result in it is exploratory. Our production defaults were tuned earlier on the GCSN-7k code queries,
+and dev and held-out code queries share repositories. The ratio statistic, the median over rounds, was chosen after
+the held-out results were seen: with the mean of log round medians that the first reporting script used, the large-set
+geometric mean is \nm{sens-meanlog-large} instead of \nm{gm-large} (Appendix~\ref{app:ratiostat}). Slow rounds of our
+memory-mapped index also widen some intervals (Section~\ref{sec:faults}). Only the primary quality tests of
+Section~\ref{sec:primary} are confirmatory. All numbers are held-out: \nm{B-distinct} distinct frozen points of the
+pipeline comparison (\nm{B-records} point--fraction rows) and \nm{A-records} rows of the generator comparison, of which \nm{A-scanrows} repeat the walk above
+150k vectors and are left out.
+
+\subsection{Generator comparison}\label{sec:generators}
+
+Under one shared screen and rescoring, one of our generators is the fastest of those that keep 99\% of exact quality
+(exploratory, 7k to 1M vectors). At small budgets, however, only float32 graphs keep 99\% on some model--set pairs. At
+$C = 400$ and $H = 100$, with one model per set kind and each generator at its smaller declared effort, one of our two
+generators is the fastest in all \nm{A-oursbest} of \nm{A-n} CPU--set cells. The next generator takes
+\nm{A-min}--\nm{A-max}\X as long (geometric mean \nm{A-gm}; Appendix~\ref{app:compA}). Part of this margin is our faster
+SIMD implementation of the shared stages, which Section~\ref{sec:shared} removes by measurement. Over the full grid of
+\nm{Aall-n} cells of CPU, set, model and budget, whenever one of our generators keeps 99\%, it is the fastest that does
+(\nm{Aall-exc} exceptions). In \nm{Aonly-small} of the \nm{Atot-small} cells with $C \le 200$, however, only library
+generators keep 99\%, mostly on code sets with bge-base-en-v1.5 and on FiQA with CodeRankEmbed. There the float32
+graphs of hnswlib and FAISS, whose candidates come from full-precision distances, keep 99\% where our 512-bit sign
+codes do not. The post hoc code ablation of Section~\ref{sec:shared} shows that 768-bit codes would close most of this
+gap.
+
+\subsection{Pipeline comparison by size band}\label{sec:sizeband}
+
+The advantage depends on corpus size: at $\fr = 0.99$ our cascade is faster than the dev-fastest library in most
+large-set cells and slower in most small code-set cells (Table~\ref{tab:sizeband}, Figure~\ref{fig:size};
+exploratory). On the large sets (Quora and GCSN-1M, 0.5M to 1M vectors) ours is faster in \nm{faster-large} of
+\nm{n-large} cells and slower in \nm{slower-large}, with a geometric mean of \nm{gm-large}. The dev-fastest libraries
+there are graph indexes. On the middle sets (FiQA and GCSN-140k) the result is mixed, with a geometric mean of
+\nm{gm-mid}. On the small code sets (7k to 22k vectors) ours is slower in \nm{slower-small} of \nm{n-small} cells, with
+a geometric mean of \nm{gm-small}. The dev-fastest library there is usually FAISS binary flat, an exact Hamming scan of
+the same 512-bit codes followed by float refine, in C++. Over all \nm{gmn-all-099} cells the geometric mean is
+\nm{gm-all-099}. Set size is confounded with set, model and $k_v$, so we do not attribute the pattern to size alone,
+and the four GCSN sets are four sizes of one query set. As the target loosens, the libraries gain: over the
+\nm{common-n} cells with a pair at all three fractions, the geometric mean is \nm{common-gm-098} at $\fr = 0.98$,
+\nm{common-gm-099} at 0.99 and \nm{common-gm-0995} at 0.995 (Appendix~\ref{app:fractions}).
+
+\begin{table}[t]\centering\footnotesize
+\caption{\textbf{Faster on the large sets, slower on the small ones.} Main-study pipeline comparison, held-out,
+$\fr = 0.99$, every CPU (exploratory). Cells: CPU, set and model. Faster and slower: the whole 95\% interval of the
+ratio library / ours lies above or below 1. Geo. mean and range: of the ratio over the cells. Last column: the most
+frequent dev-fastest library and its count.}\label{tab:sizeband}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lp{2.3cm}rrrrll}\toprule
+Band & Sets & Cells & Faster & Slower & Geo. mean & Range & Most frequent dev-fastest library\\\midrule
+large & Quora, GCSN-1M & \nm{n-large} & \nm{faster-large} & \nm{slower-large} & \nm{gm-large} & \nm{min-large}--\nm{max-large} & \nm{typ-large}\\
+middle & FiQA, GCSN-140k & \nm{n-mid} & \nm{faster-mid} & \nm{slower-mid} & \nm{gm-mid} & \nm{min-mid}--\nm{max-mid} & \nm{typ-mid}\\
+small & GCSN-7k, GCSN-20k, AdvTest & \nm{n-small} & \nm{faster-small} & \nm{slower-small} & \nm{gm-small} & \nm{min-small}--\nm{max-small} & \nm{typ-small}\\\midrule
+all & seven sets & \nm{gmn-all-099} & \nm{faster-all} & \nm{slower-all} & \nm{gm-all-099} & \nm{min-all}--\nm{max-all} & \nm{typ-all}\\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/size.pdf}
+\caption{\textbf{The advantage depends on corpus size.} Main-study pipeline comparison, held-out, $\fr = 0.99$, per CPU
+(exploratory): our cascade (blue), the dev-fastest library (open, brown) and exact float32 search (grey), \us{} per
+query on a log scale. One column per set, ordered by size and not joined: the sets differ in data, queries, model and
+$k_v$, not only in size. Marker shape: model. The EPYC Milan VM and the M3 Max run a reduced grid.}\label{fig:size}
+\end{figure}
+
+\subsection{Primary quality tests}\label{sec:primary}
+
+Quality non-inferiority to the dev-fastest library passed in \nm{nprimarypass} of the \nm{nconfirm} confirmatory pairs
+after Holm, and it failed for FiQA with bge-base-en-v1.5 on Intel (Table~\ref{tab:primary}). The \nm{nprimary} primary
+pairs were fixed on dev: one per AWS CPU, confirmatory set (Quora, FiQA) and model, at $\fr = 0.99$ in the pipeline
+comparison. FiQA with CodeRankEmbed has none, because our cascade did not reach $\fr$ there on dev. Following the plan,
+the \nm{ndescr} pairs whose power on dev was below 0.8 (FiQA with bge-base-en-v1.5 on AMD and Graviton4) are
+descriptive (Appendix~\ref{app:power}). The test uses an absolute margin $\delta = \nm{delta}$ in MRR@10 or nDCG@10,
+fixed before any output-changing work. The FiQA failure has an observed difference of $\nm{prim-fail-diff}$ on
+\nm{prim-fail-nq} held-out queries. With exact nDCG@10 between \nm{qexact-min} and \nm{qexact-max} over the pairs,
+$\delta$ allows losses of \nm{delta-pct-min}--\nm{delta-pct-max}\% of exact quality. A pass therefore shows that ours
+is not much worse than the library, not that either keeps 99\% of exact quality; the ``Meets'' column answers that
+question separately. Some pairs repeat one quality comparison, so Holm over the pairs is conservative
+(Appendix~\ref{app:power}). On latency, which is descriptive here, ours is faster in \nm{nprimaryfaster} pairs and slower in
+\nm{nprimaryslower}. Two of the slower pairs compare against a library point that misses $\fr$ on held-out (FiQA with
+jina: SVS LVQ on Intel and hnswlib on AMD), so they are not at matched quality.
+
+\paragraph{Re-test of the dev points.} The fastest configuration that passes on dev sits near the boundary, so fresh
+data move it either way. Every frozen point met its fraction on dev by the bound. On held-out queries at $\fr = 0.99$,
+all \nm{ret-ours-n} of our points meet it by the point estimate and \nm{ret-ours-bound}
+(\nm{ret-ours-boundpct}\%) by the bound. Of the \nm{ret-riv-n} library points, \nm{ret-riv-point}
+(\nm{ret-riv-pointpct}\%) meet it by the point estimate and \nm{ret-riv-bound} (\nm{ret-riv-boundpct}\%) by the bound.
+We report this re-test and do not re-select.
+
+\begin{table}[t]\centering\scriptsize
+\caption{\textbf{\nm{nprimarypass} of \nm{nconfirm} confirmatory quality tests pass; FiQA fails on Intel.} Primary
+pairs, fixed on dev, $\fr = 0.99$, main-study pipeline comparison, held-out. Ratio: library / our latency (median over
+rounds, 95\% bootstrap interval over rounds; descriptive). Meets: point estimate / bound, for ours ; the library. Mean
+diff: mean of per-query quality, ours $-$ library, and its one-sided 97.5\% lower bound; non-inferiority at
+$\delta = \nm{delta}$, Holm over the \nm{nconfirm} confirmatory pairs; descr.: power below 0.8 on dev,
+descriptive.}\label{tab:primary}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llllrlrrrl}\toprule
+CPU & Set & Model & Library & Ratio & Meets & Mean diff & Lower & $p$ & Holm\\\midrule
+\inputtable{tables/primary.tex}
+\bottomrule\end{tabular}
+\end{table}
+
+\subsection{Where the cascade loses}\label{sec:losses}
+
+The losses bound what the results support, so we list all of them here, one per item.
+
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Small corpora.} On the small code sets (7k to 22k vectors) the dev-fastest library, usually FAISS binary
+flat with its default heap selection (Section~\ref{sec:counters}), is faster in \nm{slower-small} of \nm{n-small}
+cells, with ratios down to \nm{min-small} (exploratory). At this size the scan is cheap, so a fixed per-query cost
+decides; which part of ours dominates, the int8 stage, the JavaScript orchestration or the metadata reads, is not
+established.
+\item \textbf{Small candidate budgets.} In \nm{Aonly-small} of \nm{Atot-small} generator-comparison cells with
+$C \le 200$, only library generators, mostly float32 graphs, keep 99\% of exact quality (Section~\ref{sec:generators}).
+\item \textbf{Specific libraries at scale.} On Quora with bge-base-en-v1.5, SVS Vamana LeanVec on Intel and FAISS
+binary HNSW on Graviton4 are faster than ours at $\fr = 0.99$, and SVS is also faster on FiQA on Intel (exploratory;
+SVS runs on Intel only).
+\item \textbf{Quality on FiQA.} Ours has no operating point with CodeRankEmbed at $\fr = 0.99$, non-inferiority with
+bge-base-en-v1.5 fails on Intel, and the two other FiQA--bge pairs had too little power to be confirmatory. With
+\nm{prim-fail-nq} held-out queries, the data do not show a loss larger than $\delta$, but they do not exclude one
+(Section~\ref{sec:primary}).
+\item \textbf{Quality on CQADupStack.} In the replication, non-inferiority failed on all three CPUs, and our point does
+not meet 99\% of exact quality by the bound (Section~\ref{sec:repquality}).
+\item \textbf{Memory and build.} At 1M vectors on Intel our process holds \nm{mem-ours-intel}~GiB, more than
+\nm{mem-smaller-intel} of the \nm{mem-nriv-intel} library points (\nm{mem-rivalmin-intel}--\nm{mem-rivalmax-intel}~GiB).
+Our single-threaded build took \nm{build-ours-h}~hours with a peak of \nm{build-ours-peak}~GB, and every library build
+took less wall time on \nm{build-threads} threads (Appendices~\ref{app:mem} and~\ref{app:extra}).
+\item \textbf{Main-study tail latency.} Over the main-study cells (7k to 1M vectors), the geometric mean ratio at the 99th percentile is \nm{tail-p99}, against
+\nm{tail-p50} at the median, so our slowest queries are relatively slower than the libraries'. The cause is not
+established. In the replication, with the fault rule, the ratio was \nm{rep-p99}.
+\item \textbf{The page cache.} With its default memory-mapped index, our cascade depends on the page cache: in the main
+study \nm{slow-ours} of our \nm{rounds-ours} timed rounds were slow, all on Quora and GCSN-1M, and none of the
+\nm{rounds-riv} library rounds was. Section~\ref{sec:faults} gives the mechanism and the preload option, which removes
+the dependence at \nm{pl-slow}\% more query time; on a developer's laptop, where other programs evict pages, the mapped
+default keeps this loss.
+\item \textbf{The grid floor.} On CQADupStack the libraries sat at the lowest effort of the shared grid, so the
+pre-registered ratios on AMD and Graviton4 overstate our advantage by about \nm{floor-gain-amd-r}\X
+(Section~\ref{sec:repfloor}).
+\end{itemize}

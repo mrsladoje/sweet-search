@@ -1,0 +1,60 @@
+\section{Recall misjudges retrieval quality}\label{sec:recall}
+
+In the main study and on each replication set, recall@10 and retrieval quality disagree in both directions
+(Figure~\ref{fig:recall}). Some configurations with low recall keep the retrieval quality, and some with high recall lose
+it. Recall@10 here is the share of
+the exact top-10 vectors among a system's top-10 retained vectors.
+
+The two measures count different things. Recall counts how many exact neighbours a list keeps, and retrieval quality
+depends only on where the relevant documents land. Proposition~\ref{prop:recall} shows that this alone is enough for
+a recall gate to fail in both directions. Kuffo et al.~\cite{kuffo2026semantic} report the first direction on
+their sets: recall charges a list for missing exact neighbours that are not relevant.
+
+\begin{proposition}[Recall does not decide the quality target]\label{prop:recall}
+Let each document have one vector, let each query have a single relevant document, and let exact search rank that
+document first. Let $k \ge 2$, let the collection hold at least $2k$ vectors, and let $0 < \fr \le 1$. Then there are
+top-$k$ lists with recall@$k = 1/k$ on every query that meet $\fr$, and top-$k$ lists with recall@$k = (k-1)/k$ on
+every query that miss $\fr$. Hence, for every gate $g$ with $1/k < g \le (k-1)/k$, the rule ``recall@$k \ge g$''
+rejects a configuration that meets $\fr$ and accepts one that misses it.
+\end{proposition}
+
+\begin{proof}
+Let $E_q$ be the exact top-$k$ vectors of $q$, with the relevant vector $r_q$ first. For the first list, keep $r_q$ in
+first place and fill the other $k-1$ places with vectors outside $E_q$. Its recall@$k$ is $1/k$, and
+$Q_{\text{sys},q} = Q_{\text{exact},q} = 1$ for MRR@10 and nDCG@10. For the second list, take the $k-1$ vectors of
+$E_q$ other than $r_q$ and one vector outside $E_q$. Its recall@$k$ is $(k-1)/k$, and $Q_{\text{sys},q} = 0$. In both
+cases $d_q$ is the same for every query, so every bootstrap resample has the same mean and $L(\bar d) = \bar d$. The
+first list gives $\bar d = 1 - \fr \ge 0$ and meets $\fr$; the second gives $\bar d = -\fr < 0$ and misses it. A gate
+$g$ in the stated range rejects the first list, because $1/k < g$, and accepts the second, because $(k-1)/k \ge g$.
+\end{proof}
+
+With $k = 10$, every gate from just above 0.1 up to 0.9 can fail in both directions. The proposition says only what
+is possible; the measurements below show what happens on our sets.
+
+\paragraph{Code sets: low recall, full quality (exploratory).} Our result lists are byte-identical on every CPU, so the
+\nm{tail-n} CPU--set--model cells of the main study hold \nm{rec-dist-n} distinct operating points of ours.
+Of these, \nm{rec-dist-low} have recall@10 between \nm{rec-dist-min} and 0.9, and all \nm{rec-dist-low-meet} keep at
+least 99\% of exact retrieval quality on held-out queries by the point estimate. A recall@10 gate at 0.9 would have
+rejected every one of them. All of them are code-set points, so this result inherits the exploratory status of the
+code sets (Section~\ref{sec:limits}). Document-level recall@10, which compares the top-10 documents instead of the
+top-10 vectors, gives the same picture: \nm{recdoc-low} of \nm{recdoc-n} points fall below 0.9, the lowest at
+\nm{recdoc-min} (Appendix~\ref{app:checks}). Over the \nm{recfig-main-n} distinct frozen points of ours and of the
+dev-fastest libraries, \nm{recfig-main-lowkeep} have recall@10 below 0.9 and keep 99\%, and \nm{recfig-main-himiss},
+all of libraries, have recall@10 of at least 0.9 and miss 99\% on held-out queries. In the headline cells, recall@10 of
+our points has a minimum of \nm{rec-ours-min} and a median of \nm{rec-ours-med}; for the libraries' points the two
+values are \nm{rec-riv-min} and \nm{rec-riv-med}.
+
+\paragraph{Fresh sets: the gap is smaller but runs both ways (post hoc).} The replication sets have one vector per
+document and BEIR labels. We computed recall@10 for every dev configuration of every system on them:
+\nm{reprec-cqa-n} on CQADupStack and \nm{reprec-msm-n} on MS MARCO. Of these configurations, \nm{reprec-cqa-meet} on CQADupStack and \nm{reprec-msm-meet} on MS
+MARCO meet $\fr = 0.99$ by the bound. None of them has recall@10 below 0.9 (lowest \nm{reprec-cqa-min} and
+\nm{reprec-msm-min}), so the large recall gaps of the code sets do not replicate on these two sets. A recall gate
+still misjudges quality in both directions. A gate at 0.9 admits \nm{reprec-cqa-fail} configurations on CQADupStack and
+\nm{reprec-msm-fail} on MS MARCO that miss the quality target. A gate at 0.95 rejects \nm{reprec-cqa-excl95} and
+\nm{reprec-msm-excl95} configurations that meet it.
+
+\paragraph{Consequence.} A recall target is not a reliable stand-in for a retrieval-quality target on these sets, in either
+direction. Proposition~\ref{prop:recall} shows that the disagreement is possible by construction; we did not measure
+which mechanism produces it on our sets, and we state no cause. The protocol of
+Section~\ref{sec:protocol} therefore selects every system at a share of exact retrieval quality, which the rest of the
+paper uses.

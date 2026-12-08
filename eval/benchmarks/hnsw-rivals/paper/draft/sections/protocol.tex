@@ -1,149 +1,178 @@
-\section{Benchmark and protocol}\label{sec:protocol}
+\section{Fixed-quality protocol and systems}\label{sec:protocol}
 
-\subsection{Sets, models and ground truth}
+The protocol compares every system at its fastest configuration that keeps a fixed share of the retrieval quality of exact
+search. That configuration is chosen on dev queries and frozen before any held-out query runs.
 
-Table~\ref{tab:sets} lists the seven sets.
-Five are code-search sets built from CodeSearchNet~\cite{husain2019codesearchnet} and
-GenCodeSearchNet~\cite{diera2023gencodesearchnet}: \texttt{gcsn} (6,000 functions, 6,918 vectors),
-\texttt{d20k}, \texttt{dall} and \texttt{csn1m} (the same queries over 20k, 140k and 1M vectors; the
-extra vectors are distractor functions), and AdvTest from CodeXGLUE~\cite{lu2021codexglue} (21,731
-vectors). The four sizes of the gcsn queries are scale conditions of one test, not four tests.
-Two are BEIR sets~\cite{thakur2021beir}: Quora (522,931 questions) and FiQA-2018 (57,638 passages).
-Every set is embedded with three 768-dimensional models: CodeRankEmbed~\cite{suresh2025cornstack},
-jina-embeddings-v2-base-code~\cite{gunther2023jina2} and bge-base-en-v1.5~\cite{xiao2024cpack}.
-We embedded every set again with every model for this paper, on one GPU, with pinned model revisions
-(the model manifests in the release record the revision, prefixes, pooling and precision).
+\subsection{The protocol}\label{sec:rules}
 
-\begin{table}[t]\centering\small
-\caption{Sets. Queries are split once into dev (60\%) and held-out (40\%), seed 42, stratified by
-language for the gcsn-based sets. Clusters are the unit of the bootstrap: the source repository for the
-gcsn-based sets, the query for AdvTest and the BEIR sets.}\label{tab:sets}
-\begin{tabular}{llrrrrl}\toprule
-Set & Kind & Vectors & Documents & Dev queries & Held-out queries & Metric\\\midrule
-gcsn & code & 6,918 & 6,000 & 3,600 & 2,400 & MRR@10\\
-d20k & code & 20,000 & 19,082 & 3,600 & 2,400 & MRR@10\\
-advtest & code & 21,731 & 19,210 & 1,800 & 1,200 & MRR@10\\
-dall & code & 140,449 & 139,531 & 3,600 & 2,400 & MRR@10\\
-csn1m & code & 1,004,739 & 1,003,821 & 3,600 & 2,400 & MRR@10\\
-fiqa & BEIR & 57,638 & 57,638 & 389 & 259 & nDCG@10\\
-quora & BEIR & 522,931 & 522,931 & 6,000 & 4,000 & nDCG@10\\\bottomrule
+\paragraph{Retained retrieval quality.} For a query $q$, let $Q_{\text{sys},q}$ be MRR@10 (code sets) or nDCG@10 (BEIR
+sets) of a system's final document ranking, and $Q_{\text{exact},q}$ the same measure for exact float32 search over the
+same vectors. For a fraction $\fr$, let
+\[
+d_q = Q_{\text{sys},q} - \fr\, Q_{\text{exact},q},
+\]
+and let $\bar d$ be the mean of $d_q$ over the queries. A configuration \emph{meets} $\fr$ when $L(\bar d) \ge 0$, where
+$L$ is the one-sided 97.5\% lower bound of $\bar d$ from a cluster bootstrap with 10,000 resamples. The main fraction is
+$\fr = 0.99$; the main study also reports 0.98 and 0.995 (Appendix~\ref{app:fractions}).
+
+\paragraph{Selection and freeze.} Queries are split once into dev (60\%) and held-out (40\%), seed 42. On dev queries
+only, the operating point of a system $s$ with declared grid $\Theta_s$ is its fastest configuration that meets $\fr$:
+\[
+\theta_s^{*}(\fr) = \operatorname*{arg\,min}_{\theta \in \Theta_s} T_s(\theta)
+\quad\text{ subject to }\quad L\bigl(\bar d(\theta)\bigr) \ge 0,
+\]
+where $T_s(\theta)$ is the median query time of one timed dev round and $\bar d(\theta)$ is computed on dev queries. The
+points are frozen, with the SHA-256 of every harness file, plan and point file, before any held-out query runs.
+Held-out results report each frozen point once and test again whether it meets $\fr$, by the point estimate and by the
+bound. Appendix~\ref{app:freeze} gives the freeze and its repair history, and Appendix~\ref{app:deviations} every
+departure from the plan.
+
+\paragraph{Timing.} One process runs one system, build and round. It loads a serialised index, warms up on 500 dev
+queries and then times every held-out query once, in a permuted order. The timer runs from the query vector in memory
+to the retained vector list. The mapping to documents and the quality computation run afterwards, in shared code.
+Every system runs single-threaded, pinned to one core on Linux. The index files are read once before each job, so that
+the page cache is warm for every system. Our timed call is the production entry point, which also runs JavaScript
+orchestration and metadata reads. Its native calls take \nm{postb-native-min}--\nm{postb-native-max}\% of our query
+time in the main study and \nm{rep-native}\% (median) in the replication. The JavaScript part is part of the tested
+implementation, so our timed call measures the product as deployed, not the native method alone.
+
+\paragraph{Rounds and ratios.} Each held-out job of the main study runs in $R$ rounds, mostly on different machine
+instances; $R$ per CPU comes from A/A runs (Appendix~\ref{app:timing}). The latency of a point is the median over
+rounds of the per-round median per-query time. A ratio is always \emph{library time divided by our time}, so a ratio
+above 1 means that our cascade is faster. Its 95\% interval comes from a bootstrap over rounds. ``Faster'' means that
+the whole interval lies above 1, unless we say ``by point estimate''. The replication uses instances as its unit
+instead (Section~\ref{sec:replication}).
+
+\begin{center}\fbox{\begin{minipage}{0.96\textwidth}\small
+\textbf{Units and notation.}
+\emph{Configuration}: one build and search setting of a system.
+\emph{Point} (operating point): the configuration frozen for one system, set, model and fraction.
+\emph{Family}: one index type of one library, such as FAISS HNSW-SQ8.
+\emph{Cell}: one CPU, set and model at one fraction; the unit of the main-study tables.
+\emph{Pair}: our point and the point of the dev-fastest library in one cell.
+\emph{Round}: one timed pass of a point over the held-out queries.
+\emph{Instance}: one cloud machine; the unit of the replication.
+\emph{Block}: in the replication, one timed pass of every system of a test on one instance.\\[2pt]
+$\fr$: the retained fraction of exact quality (0.99 unless stated).
+$S_1$: the stage-1 candidate count of our cascade, its one search knob.
+$C$, $H$: the budget of the generator comparison; the generator returns $C$ candidates, and the int8 screen keeps the
+best $H$ for rescoring.
+$k_v$: the number of vectors each system returns, fixed per set and model so that the exact list holds 10 documents.
+$ef$: the search effort of a graph walk.
+\end{minipage}}\end{center}
+
+\subsection{The cascade}\label{sec:cascade}
+
+Our system, \sweet~\cite{sweetsearch_repo}, stores three forms of each vector (Figure~\ref{fig:cascade}). Stage 1
+searches 512-bit sign codes of the first 512 dimensions by Hamming distance. It either walks an HNSW
+graph~\cite{malkov2020hnsw} built over the codes ($M = 64$, $ef_{\text{construction}} = 800$) or scans all codes
+exactly; the product scans up to 150,000 vectors and walks above that. Stage 2 scores the stage-1 candidates with an
+int8 dot product over the same 512 dimensions. Stage 3 rescores the best candidates with the full 768-dimensional
+vector, stored as float16. In the pipeline comparison the one knob is $S_1$, and the walk starts at
+$ef = \max(S_1, 50)$ and adapts its effort per query. The cascade runs in Node.js through a native addon with Hamming
+kernels for AVX-512, AVX2 and NEON. In the main study the $S_1$ grid includes values below the product's own floor,
+which \nm{ours-below-floor} of our \nm{ret-ours-n} frozen points at $\fr = 0.99$ use; the replication uses only values
+that the product runs (Appendix~\ref{app:cascade}).
+
+Stages 2 and 3 only score, prune and reorder what stage 1 admits. This sets a ceiling on retrieval quality that no
+rescoring can raise.
+
+\begin{lemma}[Admission ceiling]\label{lem:admission}
+For a query $q$, let $A_q$ be the set of documents with at least one vector among the stage-1 candidates, and let
+$Q^{*}_q(A_q)$ be the largest value of $Q$ over all rankings of documents from $A_q$. Then
+$Q_{\text{sys},q} \le Q^{*}_q(A_q)$. If $q$ has a single relevant document $r_q$, then
+$Q_{\text{sys},q} \le \mathbf{1}[r_q \in A_q]$, so the mean of $Q_{\text{sys}}$ over the queries is at most the share of
+queries whose relevant document stage 1 admits.
+\end{lemma}
+
+\begin{proof}
+Stage 2 scores only the stage-1 candidates, and stage 3 rescores only the candidates that stage 2 keeps. The final
+ranking therefore holds only documents from $A_q$, and its quality is at most the best quality of any ranking of
+$A_q$. With a single relevant document, MRR@10 and nDCG@10 are at most 1, and both are 0 when that document is not in
+the ranking.
+\end{proof}
+
+The lemma separates the two ways in which the cascade can lose quality: stage 1 can fail to admit a relevant document,
+and stages 2 and 3 can rank an admitted one too low. Section~\ref{sec:shared} measures the first part alone.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/cascade.pdf}
+\caption{\textbf{One cascade, two comparisons.} Our three stages: a Hamming walk or scan over 512-bit sign codes
+returns candidates, an int8 screen keeps the best of them, and float16 vectors rescore those. The generator comparison
+swaps only the stage-1 generator and keeps the screen and the rescoring fixed. The pipeline comparison times each
+library's own search, down to its $k_v$ retained vectors, against our whole cascade.}\label{fig:cascade}
+\end{figure}
+
+\subsection{Libraries, sets and machines}\label{sec:libraries}
+
+\paragraph{Libraries.} We compare 16 index families from six libraries (Table~\ref{tab:systems}), with exact float32
+search in FAISS as the latency reference. All libraries except ScaNN are built from pinned sources with \texttt{-O3 -march=native}
+on each machine and called through their C++ API. ScaNN runs from its published Python wheel through its Python binding, and we do not subtract its
+fixed overhead of \nm{scann-ovh-amd}--\nm{scann-ovh-arm}~\us{} per query (Appendix~\ref{app:libraries}). SVS LVQ and LeanVec run on
+Intel only, DiskANN has no ARM build, and ScaNN has no macOS wheel.
+
+\begin{table}[t]\centering\footnotesize
+\caption{\textbf{Sixteen index families from six libraries.} Compact list; Table~\ref{tab:systems-full} adds the
+build grids and the identifiers of the release. ``Refine'': the candidates are rescored with the float32
+originals.}\label{tab:systems}
+\begin{tabularx}{\textwidth}{llX}\toprule
+Family & Library & Index and search\\\midrule
+binary flat & FAISS & exact Hamming scan of 512-bit codes, refine\\
+binary HNSW & FAISS, USearch & HNSW on 512-bit (FAISS) or 1-bit (USearch) codes, refine\\
+HNSW float32 & FAISS, hnswlib & HNSW on float32 vectors\\
+HNSW-SQ8 & FAISS & HNSW on 8-bit scalar-quantised vectors, refine\\
+HNSW float16, int8 & USearch & HNSW on float16 or int8 vectors\\
+IVF-PQ fast scan & FAISS & IVF with 4-bit product quantisation, refine\\
+RaBitQ flat, IVF, HNSW & FAISS & RaBitQ codes~\cite{gao2024rabitq} in a flat, IVF or HNSW index, refine\\
+Vamana & DiskANN & in-memory Vamana graph\\
+Vamana LVQ, LeanVec & SVS & Vamana with LVQ or LeanVec compression (Intel only)\\
+ScaNN & ScaNN & brute force, asymmetric hashing, or tree with asymmetric hashing, with and without SOAR\\\midrule
+exact & FAISS & exact float32 inner product (the latency reference)\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Sets and models.} The main study uses seven sets, each embedded with three 768-dimensional models:
+CodeRankEmbed~\cite{suresh2025cornstack}, jina-embeddings-v2-base-code~\cite{gunther2023jina2} and
+bge-base-en-v1.5~\cite{xiao2024cpack} (Table~\ref{tab:sets}). Five are code search: four sizes of one
+query set from the CodeSearchNet test splits in six languages~\cite{husain2019codesearchnet} (GCSN-7k to GCSN-1M,
+GCSN being our internal name; the larger corpora add distractor functions) and AdvTest~\cite{lu2021codexglue}. Two are BEIR sets~\cite{thakur2021beir}, FiQA and Quora. The
+replication adds two BEIR sets, CQADupStack and a 1M-passage sample of MS MARCO, embedded with bge-base-en-v1.5 only.
+One shared function maps each system's retained vectors to documents and computes the quality
+(Appendix~\ref{app:sets}).
+
+\begin{table}[t]\centering\footnotesize
+\caption{\textbf{Seven main-study sets of 7k to 1M vectors.} Below the rule: the two replication sets. Queries: dev / held-out, split
+60/40 with seed 42. The four GCSN sets share one query set. Table~\ref{tab:sets-full} adds document counts and the
+bootstrap clusters.}\label{tab:sets}
+\begin{tabular}{lllrrl}\toprule
+Set & Study & Kind & Vectors & Queries & Metric\\\midrule
+GCSN-7k & main & code & \nm{set-gcsn-vec} & \nm{set-gcsn-dev} / \nm{set-gcsn-ho} & MRR@10\\
+GCSN-20k & main & code & \nm{set-d20k-vec} & \nm{set-d20k-dev} / \nm{set-d20k-ho} & MRR@10\\
+AdvTest & main & code & \nm{set-advtest-vec} & \nm{set-advtest-dev} / \nm{set-advtest-ho} & MRR@10\\
+FiQA & main & BEIR & \nm{set-fiqa-vec} & \nm{set-fiqa-dev} / \nm{set-fiqa-ho} & nDCG@10\\
+GCSN-140k & main & code & \nm{set-dall-vec} & \nm{set-dall-dev} / \nm{set-dall-ho} & MRR@10\\
+Quora & main & BEIR & \nm{set-quora-vec} & \nm{set-quora-dev} / \nm{set-quora-ho} & nDCG@10\\
+GCSN-1M & main & code & \nm{set-csn1m-vec} & \nm{set-csn1m-dev} / \nm{set-csn1m-ho} & MRR@10\\\midrule
+CQADupStack & replication & BEIR & \nm{set-cqadup-vec} & \nm{set-cqadup-dev} / \nm{set-cqadup-ho} & nDCG@10\\
+MS MARCO & replication & BEIR & \nm{set-msmarco1m-vec} & \nm{set-msmarco1m-dev} / \nm{set-msmarco1m-ho} & nDCG@10\\\bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Ground truth.} For every query, the exact ranking scores every stored float32 vector by
-cosine similarity in float64. A document scores the maximum over its vectors. Ties go to the lower
-document id. For Quora, the document that is the query itself is removed before the cut, for every
-system. The exact ranking defines $Q_{\text{exact},q}$, the per-query quality of exact search.
+\paragraph{Machines.} We time on five CPUs. Intel Xeon \nm{cpu-intel-model} (Granite Rapids), AMD EPYC \nm{cpu-amd-model} (Zen 5) and AWS
+Graviton4 are AWS instances and run the full grid. An AMD EPYC Milan VM and an Apple M3 Max laptop run a reduced grid
+with the operating points of AMD and Graviton4 (Appendix~\ref{app:machines}). In the text we call them Intel, AMD,
+Graviton4, EPYC Milan VM and M3 Max.
 
-\paragraph{Evaluation unit.} Every system returns its retained vector list with scores. One shared
-function maps vectors to documents (maximum score per document, ties by document id), cuts at 10 and
-computes MRR@10 (code sets) or nDCG@10 (BEIR, graded judgements). Missing ranks count as
-non-relevant. On held-out queries (round 0), our cascade returned fewer vectors than requested for
-\nm{short-ours-B}\% of its comparison-(B) lists, the rivals for none; in comparison (A), \nm{short-riv-A}\%
-of rival generator lists and none of ours were short. We checked this function against
-\texttt{ir\_measures} on every set (largest absolute difference $\le 10^{-9}$).
+\subsection{Two comparisons}\label{sec:comparisons}
 
-\subsection{Quality fractions and the selection rule}
+The main study runs two comparisons (Figure~\ref{fig:cascade}). The \emph{generator comparison} asks which candidate
+generator works best when everything after generation is the same. Each generator returns its top $C$ vector ids, and
+one shared path scores them with the int8 dot product, keeps the best $H$ and rescores those with the float16 vectors.
+Its grid declares $C \in \{100, 200, 400, 1000\}$ and $H \in \{50, 100\}$ plus $H = C$, and nothing is selected per
+generator. The shared stages are equal in output but not in speed: our addon runs SIMD kernels, the libraries' shared
+path scalar code. Section~\ref{sec:mechanism} removes this difference by measurement.
 
-We do not compare systems at a recall target. We compare them at a \emph{retained task quality}: the
-fraction $\fr \in \{0.98, 0.99, 0.995\}$ of the quality of exact search on the same queries. For one
-system and query, $d_q = Q_{\text{sys},q} - \fr\, Q_{\text{exact},q}$. A configuration
-\emph{meets} $\fr$ when the one-sided 97.5\% lower bound of the mean of $d$ is at least 0. The bound
-comes from a cluster bootstrap~\cite{efron1993bootstrap,sakai2006bootstrap}: 10,000 resamples of
-clusters (seed 42), one shared index matrix per set and split.
-
-\paragraph{Dev selection.} On dev queries only, for every system and fraction, the \emph{operating
-point} is the fastest configuration of its declared grid that meets $\fr$, judged by one timed round per
-configuration. These points are frozen
-(\S\ref{sec:freeze}) before any held-out query runs. Held-out results report each frozen point once,
-with two tests of whether it still meets $\fr$: the point estimate ($\bar d \ge 0$) and the bound.
-
-\subsection{Primary comparisons and their power}
-
-The confirmatory part is small and declared before the held-out run. For each AWS CPU and each
-confirmatory set (Quora, FiQA) and model, at $\fr = 0.99$ in comparison (B), we compare ours against the
-rival that was fastest at that point on dev. The test is quality non-inferiority: $H_0$: mean(ours $-$
-rival) $\le -\delta$ with $\delta = \nm{delta}$ in absolute MRR@10 or nDCG@10 (fixed before any output-changing work;
-it is 0.6--4.0\% of the exact quality of the set and model, so it is strictest where exact quality is high), one-sided
-$\alpha = 0.025$, cluster bootstrap. FiQA with CodeRankEmbed has no primary comparison: on dev, our
-cascade did not reach $\fr = 0.99$ there. Power at a true difference of 0 was estimated from dev
-differences scaled to the held-out cluster count, and checked by simulation; it is
-\nm{powermin-a} to \nm{powermax} (analytic; \nm{powermin-s} lowest by simulation;
-Appendix~\ref{app:power}). As the plan requires, a pair with power below 0.8 is reported descriptively;
-Holm correction~\cite{holm1979simple} runs over the remaining \nm{nconfirm} confirmatory pairs. In the main study
-only this quality test is confirmatory; latency ratios are reported with intervals but are descriptive. The confirmatory
-latency tests are those of the replication (\S\ref{sec:replication}).
-Code-set results are exploratory: their queries were examined in earlier work on the same system,
-and dev and held-out code queries share repositories.
-
-\subsection{Timing protocol}\label{sec:timing}
-
-One process runs one (system, build, round). It loads the serialised index (no build in the timed
-process), warms up on 500 dev queries, then times every held-out query once, in a permuted order
-(seed $42 + \text{round}$). The timer covers the query float vector in memory to the retained vector
-list: query conversion, candidate generation, transfer between stages, screens and rescoring. The
-mapping from vectors to documents runs afterwards, outside the timer, in the shared evaluation code.
-In comparison (B), our timed call is the production search entry point, which also runs its JavaScript
-orchestration and reads result metadata from its SQLite store; the rivals return ids and scores only. Text embedding is outside the timer for every system. Every system runs single-threaded.
-On the Linux machines each process is pinned to one core; macOS has no core pinning, so Mac jobs run
-unpinned on an otherwise idle machine. Before each job, the index files are read once so that the
-page cache is warm for every system. Transparent huge pages stay at the machine default
-(\texttt{madvise}). Every Linux timing machine recorded its pinning and tuning state with each run.
-
-\paragraph{Rounds.} Each CPU repeats every held-out job in $R$ rounds; the rounds run in separate plan
-files in a shared queue, so one round of a point usually runs on a different machine instance from
-the next. $R$ comes from an A/A run on each machine (the same build as two arms, 5 rounds): we chose the
-smallest $R$ that gives a 95\% half-width of 2\% or less for the latency ratio, between 3 and 10.
-This gave $R = \nm{R-intel}$ (Intel), \nm{R-amd} (AMD), \nm{R-arm} (Graviton), \nm{R-box} (box) and
-\nm{R-mac} (Mac); the box and Mac values come from A/A runs after the freeze. The A/A runs used our
-cascade only, with both arms in one plan and so usually on one instance, so they do not include the variation between
-instances. The reported latency of a point is the median over rounds of the per-round median
-per-query time. A ratio is the median over rounds of one system divided by that of the other; its 95\%
-interval is the 2.5th--97.5th percentile over 10,000 bootstrap resamples of the rounds of each system
-(seed 42). With 4 to 10 rounds the interval is coarse, and one slow round widens it (\S\ref{sec:losses}); some
-intervals span almost two orders of magnitude and carry no information. The plan named the ratio of median latencies
-as the main statistic but did not fix how rounds combine. The first reporting script used the mean of the log round
-medians; we adopted the median over rounds \emph{after} the held-out results showed slow rounds of our cascade. The
-choice is post hoc, so \S\ref{sec:results} reports both, and every main-study latency ratio is exploratory.
-The A/A rule sized $R$ for the ratio of medians; on AMD the cap of 10 rounds left an expected
-half-width of about 2.3\%, above the 2\% target.
-
-\subsection{Machines}
-
-Table~\ref{tab:machines} lists the five CPUs. The three AWS types run the full grid. The box and the Mac
-are \emph{secondary platforms with a reduced grid}: comparison (B) for one model per set kind
-(CodeRankEmbed for code, bge-base-en-v1.5 for BEIR), comparison (A) at one budget ($C = 400$,
-$H = 100$), memory and cold start. Their operating points are not selected on these machines: the box
-uses the frozen points of the AMD type and the Mac those of Graviton. The Mac runs no ScaNN (no macOS
-wheel), DiskANN or SVS; the box runs no SVS LVQ or LeanVec (Intel only). The box has no csn1m results
-except DiskANN, because its disk cannot hold the other 1M builds.
-
-\begin{table}[t]\centering\small
-\caption{Machines. All Linux machines are virtual machines; the Mac is a laptop on mains power.}\label{tab:machines}
-\begin{tabular}{llllr}\toprule
-Name & CPU & Instance & ISA used & $R$\\\midrule
-intel & Intel Xeon 6975P-C (Granite Rapids) & AWS c8i.4xlarge & AVX-512 (VPOPCNTDQ) & \nm{R-intel}\\
-amd & AMD EPYC 9R45 (Zen 5) & AWS c8a.4xlarge & AVX-512 (VPOPCNTDQ) & \nm{R-amd}\\
-arm & AWS Graviton4 (Neoverse V2) & AWS c8g.4xlarge & NEON & \nm{R-arm}\\
-box & AMD EPYC Milan (Zen 3) & 8-vCPU cloud VM & AVX2 & \nm{R-box}\\
-mac & Apple M3 Max & laptop, 128 GB & NEON & \nm{R-mac}\\\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Freeze and held-out discipline}\label{sec:freeze}
-
-Before the freeze we used dev queries only. At the freeze we recorded, in \texttt{FREEZE.json}, the
-SHA-256 of every harness file, adapter, build script, set definition, split and operating-point
-file (from the git blobs of the frozen commit), together with $\delta$, the fractions, the bootstrap
-settings and $R$. The hashes are those of commit \texttt{4a0d8842}; the freeze record was written again
-at commit \texttt{f57533b0} after a change to the cloud run script (how each machine fetches its
-builds), before any held-out job ran. Every held-out number in this paper comes from binaries built
-from that commit.
-\nm{repairjobs} held-out jobs (\nm{repairshare} of \nm{hojobs}) were lost when the first held-out
-machines reached their hard time limit; we ran them again from the same frozen commit on new
-machines, with no change to any plan except the selection of the missing jobs. The script that selects
-them (\texttt{make\_repair.py}) gained two options after the freeze; it is the only frozen file that
-differs (\texttt{freeze\_check.py}: 1,517 of 1,518 files match), and it does not run on the timing
-machines, whose code bundle is byte-identical to the frozen commit plus the repair plans. The reporting script
-(\texttt{analyze.py}) was written after the freeze. It calls the frozen quality and statistics code
-and applies the rules above; it does not choose any point.
+The \emph{pipeline comparison} asks how fast each library's own search is at the same retained quality. Each library
+returns its top $k_v$ vectors, with one shared refine routine where a family refines, and every system is selected on
+dev at $\fr$. The replication repeats only the pipeline comparison, at $\fr = 0.99$. Appendix~\ref{app:pipeline} lists
+how both comparisons depart from a production deployment, in directions that favour either side.

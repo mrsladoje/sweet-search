@@ -6,23 +6,32 @@ by throughput, at up to a billion vectors. Experimental studies of graph indexes
 compare many graph methods with the same recall metric. Bang for the Buck~\cite{kuffo2025bang} compares vector search on
 cloud CPUs for cost and speed at fixed recall.
 
-\paragraph{Task-centric evaluation.} Iceberg~\cite{chen2026iceberg} argues that recall against exact neighbours can
-mislead and follows the loss from embedding to the end task. Recall What Matters~\cite{dimitropoulos2026recall} argues
-that Recall@$k$ forces more computation than the task needs and proposes a distance-based alternative without task
-labels. Lin~\cite{lin2025operational} compares HNSW and flat indexes, with and without quantisation, inside Lucene on
+\paragraph{Alternatives to neighbour recall.} Iceberg~\cite{chen2026iceberg} argues that recall against exact neighbours can
+mislead and follows the loss through the whole pipeline, from the embedding onward. Recall What Matters~\cite{dimitropoulos2026recall} argues
+that Recall@$k$ forces more computation than the application needs and proposes a distance-based alternative without relevance
+labels. Semantic recall~\cite{kuffo2026semantic} counts only the exact neighbours that are relevant to the query, so a
+list is not charged for missing neighbours that are not relevant; tolerant recall approximates it without relevance
+labels, and tuning indexes for either measure improved the cost--quality trade-off. We keep standard recall as a
+diagnostic and fix a share of the quality of the final ranking instead. Lin~\cite{lin2025operational} compares HNSW and flat indexes, with and without quantisation, inside Lucene on
 BEIR, and reports indexing time, query speed and quality; earlier work argued that one general engine is enough for
-dense retrieval~\cite{xian2024lucene}. Table~\ref{tab:closest} sets our design next to these studies.
+dense retrieval~\cite{xian2024lucene}. VecDBLens~\cite{zhou2026vecdblens} divides the recall of an ANN configuration,
+measured against relevance labels, by that of flat exact search under the same embedding, and compares the throughput of
+configurations that keep at least 99\% of it, across embedding models, indexes and query settings on CPU and GPU. It
+therefore already fixes a share of exact-search quality. It does not select configurations on development queries with
+a confidence bound, freeze them, or test the comparison on fresh data, and it does not compare single-query CPU latency
+across libraries. Table~\ref{tab:closest} sets our design next to these studies.
 
-\begin{table}[t]\centering\scriptsize
-\caption{The closest studies and what this paper adds. ``Task'': quality measured with the task's relevance labels on the
-final document ranking.}\label{tab:closest}
-\begin{tabularx}{\textwidth}{p{3.1cm}p{2.3cm}X}\toprule
+\begin{table}[t]\centering\footnotesize
+\caption{\textbf{Only VecDBLens also fixes a share of exact quality; none selects on dev queries and tests on fresh data.} What each study targets and compares. ``Relevance'': quality measured with relevance labels on the final document ranking.}\label{tab:closest}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{2.6cm}X}\toprule
 Study & Quality target & Systems and setting\\\midrule
 ANN-Benchmarks, Big-ANN~\cite{aumuller2020annbenchmarks,simhadri2024bigann23} & recall & many libraries, throughput, up to $10^9$ vectors\\
 Bang for the Buck~\cite{kuffo2025bang} & recall & libraries on cloud CPUs, cost and speed\\
-Iceberg~\cite{chen2026iceberg} & task & task-level evaluation of vector search, from embedding to end task\\
-Lin~\cite{lin2025operational} & task & HNSW and flat indexes inside Lucene, BEIR\\
-This paper & task, fixed fraction of exact & up to 16 rival families from 6 libraries, behind one rescoring procedure and as library pipelines; single-query latency on 5 CPUs; dev-only selection, hashed freeze, pre-registered replication\\\bottomrule
+Semantic Recall~\cite{kuffo2026semantic} & recall of relevant neighbours & indexes tuned for semantic or tolerant recall\\
+Iceberg~\cite{chen2026iceberg} & application quality & end-to-end evaluation of vector search, from the embedding onward\\
+Lin~\cite{lin2025operational} & relevance & HNSW and flat indexes inside Lucene, BEIR\\
+VecDBLens~\cite{zhou2026vecdblens} & relevance, ${\ge}\,0.99$ of exact & embeddings, indexes and query settings, CPU and GPU throughput; no dev selection or fresh-data test\\
+This paper & relevance, fixed fraction of exact & 16 index families from six libraries, behind one rescoring procedure and as library pipelines; single-query latency on five CPUs; dev-only selection, hashed freeze, pre-registered replication\\\bottomrule
 \end{tabularx}
 \end{table}
 
@@ -32,27 +41,24 @@ product-quantised~\cite{jegou2011pq} and RaBitQ~\cite{gao2024rabitq,gao2025extra
 uses anisotropic quantisation; SOAR~\cite{sun2023soar} adds spilled assignments. DiskANN~\cite{subramanya2019diskann}
 builds the Vamana graph; SVS adds LVQ and LeanVec compression to it~\cite{aguerrebere2023lvq,tepper2024leanvec}.
 Search-time methods such as CRouting~\cite{li2025crouting}, Ada-ef~\cite{zhang2026adaef}, DARTH~\cite{chatzakis2025darth}
-and VSAG~\cite{zhong2025vsag} improve the recall--speed curve of graph search; none of them targets a task-quality
+and VSAG~\cite{zhong2025vsag} improve the recall--speed curve of graph search; none of them targets a retrieval-quality
 fraction, and we do not test them.
 
 \paragraph{Binary codes with rescoring.} Binary codes followed by a full-vector rerank appear in BPR~\cite{yamada2021bpr},
 which learns the hash. The binary-then-int8 rescoring recipe was described for general embedding models
 in~\cite{shakir2024embeddingquant}, and binary quantisation with rescoring is standard in engines: Lucene and
 Elasticsearch BBQ~\cite{trent2024bbq}, Qdrant~\cite{qdrant2026quantization} and Weaviate~\cite{weaviate2026bq}. Our
-cascade follows this recipe; it adds no new method. Our codes use the sign of the first 512 of 768 dimensions. That
-truncation suits models trained for nested dimensions, as in Matryoshka representations~\cite{kusupati2022matryoshka}; the
-model cards and papers of our three models~\cite{suresh2025cornstack,gunther2023jina2,xiao2024cpack} describe contrastive
-training and do not report nested-dimension training, so the truncation is a design choice of the product that this
-study does not justify. A post hoc check compares it with 768-bit codes and with a random rotation before the sign (\S\ref{sec:codeablation}).
+cascade follows this recipe and adds no new method. Our codes use the sign of the first 512 of 768 dimensions. That
+truncation suits models trained for nested dimensions, as in Matryoshka representations~\cite{kusupati2022matryoshka}.
+The model cards and papers of our three models~\cite{suresh2025cornstack,gunther2023jina2,xiao2024cpack} describe
+contrastive training and do not report nested-dimension training. The truncation is therefore a design choice of the
+product, which this study does not justify. A post hoc check compares it with 768-bit codes and with a random rotation before the sign
+(Section~\ref{sec:shared}).
 
-\paragraph{Why engines are not arms.} The engines above add a server process, a storage layer, inter-process
-communication and their own threading. Our own timed call is not free of such machinery either: it includes JavaScript
-orchestration and metadata reads, and its native calls are only \nm{postb-native-min}--\nm{postb-native-max}\% of our time in the
-main study and \nm{rep-native}\% (median) in the replication (\S\ref{sec:post}, \S\ref{sec:replication}), so our numbers are
-conservative for the method. Engines would add network or inter-process round trips on top, which is why we compare
-libraries. Lucene BBQ could be called in process through its Java API and is the closest
-production relative of our cascade; we did not include it, and its absence is a limitation of the comparison
-(\S\ref{sec:limits}).
+\paragraph{Why engines are not compared.} Search engines that ship binary quantisation with rescoring add a server
+process, a storage layer, inter-process communication and their own threading. They would add network or
+inter-process round trips on top of the search, so we compare libraries called in process. Section~\ref{sec:limits}
+discusses Lucene BBQ, the closest production relative of our cascade.
 
 \paragraph{Methodology.} We follow the advice on reporting performance experiments~\cite{hoefler2015scientific} and on
 measurement bias~\cite{mytkowicz2009wrongdata}, and the cloud-measurement guidance of~\cite{leitner2016patterns,uta2020bigdata}:

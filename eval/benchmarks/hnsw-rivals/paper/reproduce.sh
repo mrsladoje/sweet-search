@@ -4,7 +4,7 @@
 # DATA  sets, vectors, ground truth (the release's data archive)
 # RES   the released records, one folder per stage: main/ (main-study held-out, one folder per machine), post/ (post-freeze,
 #       hp-*), rep-dev/ (hd-*), rep-ho/ (hh-*), floor/ (hf-*), mech/ (the Mac mechanism run), posthoc/ (hs-*, hq-*)
-# PY    a Python with requirements.lock installed (default: python3); figures need matplotlib
+# PY    a Python with requirements-<platform>.lock installed (default: python3); figures also need matplotlib (tested: 3.10.7)
 # Reruns no timing; the code ablation recomputes quality from the vectors (minutes to hours, CPU only).
 set -euo pipefail
 DATA=$1; RES=$2; PY=${3:-python3}

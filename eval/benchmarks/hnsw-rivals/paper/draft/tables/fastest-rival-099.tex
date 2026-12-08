@@ -1,20 +1,20 @@
-gcsn & CRE & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat \\
-gcsn & jina & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat &  &  \\
-gcsn & bge & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat &  &  \\
-d20k & CRE & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat \\
-d20k & jina & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat &  &  \\
-d20k & bge & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_bin\_flat &  &  \\
-advtest & CRE & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_bin\_flat \\
-advtest & jina & \scriptsize svs\_vamana\_leanvec & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_bin\_flat &  &  \\
-advtest & bge & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs &  &  \\
-fiqa & jina & \scriptsize svs\_vamana\_lvq & \scriptsize hnswlib\_f32 & \scriptsize faiss\_hnsw\_flat &  &  \\
-fiqa & bge & \scriptsize svs\_vamana\_leanvec & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs \\
-dall & CRE & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat & \scriptsize faiss\_bin\_flat \\
-dall & jina & \scriptsize usearch\_b1\_rescore & \scriptsize usearch\_b1\_rescore & \scriptsize faiss\_bin\_flat &  &  \\
-dall & bge & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs & \scriptsize faiss\_ivfpq\_fs &  &  \\
-quora & CRE & \scriptsize usearch\_b1\_rescore & \scriptsize usearch\_b1\_rescore & \scriptsize faiss\_bin\_hnsw &  &  \\
-quora & jina & \scriptsize faiss\_bin\_hnsw & \scriptsize faiss\_bin\_hnsw & \scriptsize faiss\_bin\_hnsw &  &  \\
-quora & bge & \scriptsize svs\_vamana\_leanvec & \scriptsize faiss\_rabitq\_hnsw & \scriptsize faiss\_bin\_hnsw & \scriptsize faiss\_rabitq\_hnsw & \scriptsize faiss\_bin\_hnsw \\
-csn1m & CRE & \scriptsize svs\_vamana\_lvq & \scriptsize faiss\_hnsw\_sq8 & \scriptsize faiss\_bin\_hnsw &  & \scriptsize faiss\_bin\_hnsw \\
-csn1m & jina & \scriptsize usearch\_b1\_rescore & \scriptsize faiss\_hnsw\_sq8 & \scriptsize usearch\_b1\_rescore &  &  \\
-csn1m & bge & \scriptsize faiss\_hnsw\_flat & \scriptsize faiss\_hnsw\_sq8 & \scriptsize faiss\_hnsw\_flat &  &  \\
+GCSN-7k & CRE & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat \\
+GCSN-7k & jina & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat &  &  \\
+GCSN-7k & bge & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat &  &  \\
+GCSN-20k & CRE & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat \\
+GCSN-20k & jina & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat &  &  \\
+GCSN-20k & bge & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan & \tiny FAISS binary flat &  &  \\
+AdvTest & CRE & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan & \tiny FAISS binary flat & \tiny FAISS IVF-PQ fast scan & \tiny FAISS binary flat \\
+AdvTest & jina & \tiny SVS Vamana LeanVec & \tiny FAISS IVF-PQ fast scan & \tiny FAISS binary flat &  &  \\
+AdvTest & bge & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan &  &  \\
+FiQA & jina & \tiny SVS Vamana LVQ & \tiny hnswlib & \tiny FAISS HNSW float32 &  &  \\
+FiQA & bge & \tiny SVS Vamana LeanVec & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan \\
+GCSN-140k & CRE & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat & \tiny FAISS binary flat \\
+GCSN-140k & jina & \tiny USearch binary HNSW & \tiny USearch binary HNSW & \tiny FAISS binary flat &  &  \\
+GCSN-140k & bge & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan & \tiny FAISS IVF-PQ fast scan &  &  \\
+Quora & CRE & \tiny USearch binary HNSW & \tiny USearch binary HNSW & \tiny FAISS binary HNSW &  &  \\
+Quora & jina & \tiny FAISS binary HNSW & \tiny FAISS binary HNSW & \tiny FAISS binary HNSW &  &  \\
+Quora & bge & \tiny SVS Vamana LeanVec & \tiny FAISS RaBitQ-HNSW & \tiny FAISS binary HNSW & \tiny FAISS RaBitQ-HNSW & \tiny FAISS binary HNSW \\
+GCSN-1M & CRE & \tiny SVS Vamana LVQ & \tiny FAISS HNSW-SQ8 & \tiny FAISS binary HNSW &  & \tiny FAISS binary HNSW \\
+GCSN-1M & jina & \tiny USearch binary HNSW & \tiny FAISS HNSW-SQ8 & \tiny USearch binary HNSW &  &  \\
+GCSN-1M & bge & \tiny FAISS HNSW float32 & \tiny FAISS HNSW-SQ8 & \tiny FAISS HNSW float32 &  &  \\

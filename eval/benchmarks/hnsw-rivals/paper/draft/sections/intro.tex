@@ -2,50 +2,70 @@
 
 Dense retrieval for code search and question answering often runs on one CPU core, next to the application, over a
 corpus of thousands to about a million vectors. At this size every design is practical: an exact scan, a quantised
-flat scan, a graph or a partition index. Benchmarks such as ANN-Benchmarks~\cite{aumuller2020annbenchmarks} rank these
-designs by recall against the exact neighbours. A deployed system, however, rescores the candidates and maps vectors to
-documents, and its users see the task quality of the final ranking. Recent work argues that neighbour recall can
-mislead about that quality~\cite{chen2026iceberg,dimitropoulos2026recall}.
+flat scan, a graph or a partition index. Benchmarks such as ANN-Benchmarks~\cite{aumuller2020annbenchmarks} made the
+comparison of these designs routine and repeatable, and they rank them by recall against the exact neighbours. A
+deployed system, however, rescores the candidates and maps vectors to documents, and its users see the retrieval quality of
+the final ranking: how high the relevant documents rank, by MRR@10 or nDCG@10. Recent work argues that
+neighbour recall can mislead about that quality~\cite{chen2026iceberg,dimitropoulos2026recall,kuffo2026semantic}.
 
-We ask: \emph{at a fixed fraction of the task quality of exact search, which index answers a single query fastest on a
-CPU, and how does the answer change with corpus size and CPU?} The system under test is the binary cascade of the \sweet
-code-search tool~\cite{sweetsearch_repo}: a 512-bit sign code of each vector, an HNSW graph on the codes or an exact scan
-of them, an int8 screen and float16 rescoring. The method is not new (\S\ref{sec:related}); the question is how fast a
-careful implementation of it is against the main CPU libraries when all of them are held to the same task quality. The
-tool is ours, so we treat the study as a test of our own design and fix its rules in advance.
+We find that a recall target misjudges retrieval quality in both directions (Figure~\ref{fig:recall}), and we show
+that at $k = 10$ every recall gate between 0.1 and 0.9 can reject a configuration that meets a quality target and accept
+one that misses it (Proposition~\ref{prop:recall}). On our code-search
+sets, \nm{rec-dist-low} of \nm{rec-dist-n} distinct operating points of our cascade have recall@10 between
+\nm{rec-dist-min} and 0.9, yet keep 99\% of the retrieval quality of exact search (exploratory). A recall gate at 0.9 would
+reject all of them. On two fresh sets the gap is smaller, but a gate at 0.9 still admits \nm{reprec-cqa-fail} and
+\nm{reprec-msm-fail} configurations that miss the quality target, and a gate at 0.95 rejects \nm{reprec-cqa-excl95} and
+\nm{reprec-msm-excl95} configurations that meet it.
 
-\paragraph{Three stages.} The paper reports three stages, in this order of evidential weight. (1) A
-\emph{pre-registered replication} (\S\ref{sec:replication}) on two sets that no earlier step used, with a corrected
-harness, six fresh instances per CPU type and one held-out look; it holds the paper's only confirmatory latency tests.
-(2) An \emph{exploratory main study} (\S\ref{sec:protocol}--\S\ref{sec:results}) on seven sets, three models and five
-CPUs, with dev-only selection and a hashed freeze, but with flaws found after the freeze (Appendix~\ref{app:deviations}).
-(3) \emph{Post-freeze diagnostics} (\S\ref{sec:post}) that isolate generator time and explain slow rounds, and post hoc
-checks on the replication sets (\S\ref{sec:posthoc}): the six tests with the index preloaded, common kernels, a true int8
-bypass and hardware counters.
+We ask: \emph{at a fixed fraction of the retrieval quality of exact search, which index answers a single query fastest on a
+CPU, and how does the answer change with corpus size and CPU?} The system under test is \sweet, the binary cascade of the open-source code-search engine
+sweet-search~\cite{sweetsearch_repo}: a 512-bit sign code of each vector, an exact scan of the codes up to 150,000 vectors and an HNSW
+graph on them above that, an int8 screen and float16 rescoring. The method is not new (Section~\ref{sec:related}). The
+question is how fast a careful implementation of it is against the main CPU libraries when all of them are held to the
+same retrieval quality. The tool is ours, so we treat the study as a test of our own design and fix its rules in advance.
+
+ANN-Benchmarks and Big-ANN~\cite{simhadri2024bigann23} select operating points at a recall target and do not
+pre-register them. Iceberg~\cite{chen2026iceberg} follows the loss through the whole pipeline, and Lin~\cite{lin2025operational}
+measures retrieval quality inside Lucene. VecDBLens~\cite{zhou2026vecdblens} reports throughput among configurations that
+keep at least 99\% of exact-search quality measured with relevance labels, so a quality-retention ratio is not new in
+itself. None of these studies selects the operating point on dev queries with a confidence bound, freezes it, and
+tests the comparison on fresh data.
+
+Each system in our protocol runs at the fastest configuration of its declared grid that keeps a fraction $\fr = 0.99$
+of exact-search MRR@10 or nDCG@10. The configuration is chosen on dev queries with a cluster-bootstrap bound and frozen
+with file hashes before any held-out query runs (Section~\ref{sec:protocol}). An exploratory main study on seven sets of
+7k to 1M vectors suggested that the cascade is faster on the large ones. We tested that pattern in a pre-registered
+replication on two fresh sets of 0.5M and 1M vectors. There the cascade was faster than the dev-fastest library in all
+\nm{rep-n-w} tests, with one embedding model on three cloud CPUs (\nm{rep-min}--\nm{rep-max}\X, Section~\ref{sec:replication}). It was faster
+again in all \nm{rep-n-w} with the index preloaded into memory, a post hoc rerun that removes the page-fault rule that
+one pre-registered pass needed. Quality non-inferiority to that library was established on MS MARCO and not on CQADupStack, where neither our point
+nor the selected libraries kept 99\% by the held-out bound; faster and non-inferior together held in \nm{rep-joint-w}
+of \nm{rep-n-w} tests. In a
+separate, post hoc analysis on 7k to 1M vectors, with the same codes and graph-construction parameters, FAISS and USearch binary HNSW
+took \nm{post-eqb-min}--\nm{post-eqb-max}\X as long as our binary walk, which on MS MARCO computes slightly more distances
+than FAISS (Section~\ref{sec:mechanism}). The advantage depends on corpus size: in the exploratory main study the cascade was faster on
+the large sets and slower than an exact binary scan in FAISS on the small code sets of 7k to 22k vectors
+(Section~\ref{sec:losses}).
 
 \paragraph{Contributions.}
 \begin{itemize}\setlength{\itemsep}{1pt}
-\item \textbf{A protocol for ANN comparisons at fixed task quality.} Each system runs at the fastest configuration that
-keeps a fraction $\fr$ of exact-search MRR@10 or nDCG@10, chosen on dev queries with a cluster-bootstrap bound and frozen,
-with file hashes, before held-out queries run; repeated rounds sized by A/A runs; and a pre-registered replication with
-the instance as the unit. The replication plan and its analysis code were public
-on GitHub five hours before its first timing job. To our knowledge, pre-registration is rare in ANN benchmarking.
-\item \textbf{Recall against task quality.} On the code sets, \nm{rec-dist-low} of our \nm{rec-dist-n} distinct operating
-points have recall@10 between \nm{rec-dist-min} and 0.9, also at document level, and still keep 99\% of exact task
-quality; on the two replication sets no configuration that keeps 99\% falls below recall@10 = 0.9, but a recall target
-still misorders configurations in both directions (\S\ref{sec:results}).
-\item \textbf{A map of candidate generators} behind one shared rescoring procedure, from 7k to 1M vectors on five CPUs
-(\S\ref{sec:results}), and an equal-settings comparison of binary HNSW implementations on the same codes: our walk is
-\nm{post-eqb-min}--\nm{post-eqb-max} times faster than FAISS and USearch binary HNSW (\S\ref{sec:post}).
-\item \textbf{A confirmatory speed result}: in the replication our cascade was faster than the rival chosen on dev in
-\nm{rep-lat-pass} of \nm{rep-n} pre-registered tests, one of them only under the pre-registered page-fault rule, and all six
-again in a post hoc rerun with the index preloaded (\S\ref{sec:posthoc}); quality non-inferiority held on MS MARCO and not
-on CQADupStack
-(\S\ref{sec:replication}).
-\item \textbf{Where the cascade loses}, in the main text (\S\ref{sec:losses}), and the harness, frozen points and every
-record for others to check the results and add systems (\S\ref{sec:repro}).
+\item A protocol and harness that compare vector indexes at a fixed share of exact retrieval quality, selected on dev queries with a confidence bound, frozen, and tested on fresh data (Sections~\ref{sec:protocol} and~\ref{sec:availability}).
+\item Evidence that a recall target misjudges retrieval quality in both directions (Section~\ref{sec:recall}).
+\item A confirmatory speed result on 0.5M to 1M vectors (Section~\ref{sec:replication}) and, separately, an equal-settings comparison of binary HNSW walks (Section~\ref{sec:mechanism}).
 \end{itemize}
+The replication is confirmatory, the main study is exploratory, and the mechanism checks are post hoc. The code-set
+results are exploratory also because our production defaults were tuned earlier on the same code queries. Our stance
+is that vector indexes should be compared at a fixed share of exact retrieval quality, chosen on dev data and tested on
+fresh data, not at a recall target. Implementations should be compared at equal distance counts before a speed
+difference is credited to the algorithm.
 
-We do not claim the fastest ANN method or equal quality. Every result holds for the tested sets, models and CPUs, within
-the declared quality margin. Results on the code sets are exploratory, because our production defaults were tuned
-earlier on the same code queries.
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{figures/recall.pdf}
+\caption{\textbf{Recall misjudges retrieval quality in both directions.} Recall@10 of the retained vectors against the
+retained share of exact retrieval quality, with a recall gate at 0.9 and the quality target at 0.99. Shaded: the gate rejects
+configurations that meet the target (top left) or passes configurations that miss it (bottom right). (a) Main study,
+held-out, exploratory: the \nm{recfig-main-n} distinct frozen points at $\fr = 0.99$; filled ours, open the
+dev-fastest libraries; circles code sets, triangles BEIR sets. (b) Replication sets, dev queries, post hoc: all
+\nm{recfig-rep-n} configurations, marked by meeting the target by the bound; \nm{recfig-rep-out} lie outside the axes,
+all missing it. The lighter dotted line in (b) is a gate at 0.95.}\label{fig:recall}
+\end{figure}

@@ -1,131 +1,151 @@
-\section{Pre-registered replication on untouched sets}\label{sec:replication}
+\section{Pre-registered replication at 0.5M to 1M vectors}\label{sec:replication}
 
-The main study is exploratory (\S\ref{sec:protocol}, Appendix~\ref{app:deviations}). To test its speed pattern once, we
-ran a replication on two sets that no earlier step used, with a corrected harness and rules written before any
-replication data existed. The plan, \texttt{REPLICATION\_PLAN.md}, was committed at \texttt{6e4f9c42} (2026-10-19, 00:06
-CEST) together with the analysis scripts and was on the public GitHub repository by 00:18 CEST, five hours before the
-first replication timing job (05:26 CEST); the plan was not filed with an external registry, so the commit and push
-times are the record; two independent pre-run reviews were applied to it before the first timing run
-(\texttt{804439f0}), and the git history records every change. The dev selections and held-out plans were frozen with
-file hashes in \texttt{REPFREEZE.json} before any held-out job of the CPU type ran (\texttt{74e8c4b5} for AMD,
-\texttt{4740606a} for Intel and Graviton). The held-out analysis (\texttt{rep\_analyze.py}) ran once, unchanged.
+The hypothesis of the replication came from the exploratory main study (Section~\ref{sec:scale}): on its large sets
+our cascade was faster than the dev-fastest library, and on its small code sets it was slower. We tested the
+large-set pattern once, on two sets that no earlier step used, with a corrected harness and rules written before any
+replication data existed. The plan and its analysis scripts were public on GitHub at commit \texttt{32d04b0b} before
+the first replication timing job, and the selections were frozen with file hashes before any held-out job of each CPU
+type (Appendix~\ref{app:repplan}).
 
-\subsection{Design}
+\subsection{Design}\label{sec:repdesign}
 
-\paragraph{Sets.} \emph{CQADupStack}: all 12 BEIR forums merged into one corpus of 457,199 documents (ids prefixed by
-forum, relevance only within a forum), 13,145 queries split 60/40 (seed 42) \emph{within each forum}, so both splits hold
-every forum: 7,887 dev and 5,258 held-out queries. \emph{MS MARCO 1M}: every passage judged for any of the 6,980 BEIR dev
-queries (7,433 passages), plus a seeded uniform sample (Fisher--Yates, seed 42, over the sorted ids) of the other
-8,834,390 passages, 1,000,000 passages in all; the 6,980 queries split 4,188 dev and 2,792 held-out. One vector per
-document, embedded with bge-base-en-v1.5 (pinned revision); $k_v = 10$ on both sets. The plan applies the self-match rule
-of Quora to any query id that is also a corpus id. MS MARCO query and passage ids share one number range, so for 814 of
-the 6,980 queries the rule removed the passage whose id equals the query id, for every system and for exact search; none
-of these passages is relevant to its query, but the rule was meant for Quora and has no purpose here. A post hoc check
-with the rule off changes no top-10 list of any frozen point (\nm{sm-top10} of the held-out lists), no exact-search
-quality, no dev selection or rival, and no test result.
+\paragraph{Sets and systems.} CQADupStack merges the BEIR forums into one corpus. MS MARCO is a seeded sample of 1M
+passages that contains every passage judged for any BEIR dev query (Table~\ref{tab:sets},
+Appendix~\ref{app:repplan}). Both have one vector per document from bge-base-en-v1.5 and $k_v = 10$.\footnote{The plan
+applies the self-match rule of Quora to any query id that is also a corpus id. On MS MARCO it removed one passage for
+\nm{sm-n} of the \nm{rep-msm-nq} queries, for every system and for exact search. None of these passages is relevant to
+its query, and with the rule off no top-10 list, selection or test result changes (Appendix~\ref{app:checks}).} Ours is
+the production cascade, which walks on both sets, at stage-1 sizes that the product itself runs. Each library family
+that runs on the CPU has one build, the build most often frozen for that family in the main study. Every family sweeps
+its effort ($ef$, DiskANN $L$ or the SVS search window) on the same 11-value grid as our $S_1$, from 50 to 3,000. No
+system was tuned on these sets.
 
-\paragraph{Systems.} Ours: the production cascade (scan up to 150k vectors, walk above, so the walk runs on both sets),
-production build, only at stage-1 sizes the product itself runs (no bench-only override). Rivals: every family of the
-main study that runs on the CPU, one build each (the build most often frozen for that family in the main study), and
-every effort knob (ef, DiskANN $L$, SVS window) on the same 11-value grid as our stage-1 size, from 50 to 3,000. No build
-tuning on these sets for any system.
+\paragraph{Harness corrections.} Library timers compute only the query forms that the family uses. Each job pre-reads
+only the files it opens. Each plan file holds every system of one set and round, and it runs on one instance in a
+seeded random order. A job with more than 1,000 major page faults in its timed pass runs once more. It is invalid if
+the rerun also exceeds 1,000, and its block is then dropped. This \emph{fault rule} applies to every system alike.
 
-\paragraph{Harness corrections.} Rival timers compute only the query forms the family uses; each job pre-reads only the
-files it opens; each plan file holds every system of one (set, round) and runs on one instance, in a seeded random order;
-and a job with more than 1,000 major page faults in its timed pass runs once more and is invalid if the rerun also exceeds
-1,000, in which case its block is dropped. The rule applies to every system alike.
+\paragraph{Selection and tests.} On dev, each system's point is its fastest configuration that meets $\fr = 0.99$ by
+the bound, with latency the median of three dev rounds. The library of each test is the dev-fastest library. Held-out,
+each CPU type ran six fresh instances with two blocks each. The latency test is a one-sided $t$-test (5 degrees of
+freedom) over the six instance means of log(library time / our time). The quality test is non-inferiority with a
+relative margin: $H_0$: mean$(Q_{\text{ours}} - Q_{\text{library}} + 0.005\,Q_{\text{exact}}) \le 0$, one-sided at 0.025,
+bootstrapped jointly over queries. Each family of six tests is Holm-corrected at 0.025. A pair counts as ``faster and
+not worse'' only if both tests pass. Whether a system keeps 99\% of exact quality is a separate, descriptive question.
 
-\paragraph{Selection and tests.} On dev, at $\fr = 0.99$, each system's point is its fastest configuration whose
-one-sided 97.5\% cluster-bootstrap bound of mean($Q_{\text{sys}} - 0.99\,Q_{\text{exact}}$) is at least 0, with latency the
-median of three dev rounds; the rival of each test is the rival fastest on dev. Held-out: each CPU type ran 6 fresh
-instances, each with 2 blocks. The latency test is a one-sided $t$-test (5 degrees of freedom) over the 6 instance means
-of log(rival / ours). The quality test is non-inferiority with a relative margin: $H_0$: mean($Q_{\text{ours}} -
-Q_{\text{rival}} + 0.005\,Q_{\text{exact}}) \le 0$, one-sided at 0.025, bootstrapped jointly over queries. Each family of 6
-tests is Holm-corrected at 0.025. A set--CPU pair counts as ``faster and not worse'' only if both tests pass. This joint
-claim is relative to the rival; whether a system keeps 99\% of exact quality is a separate, descriptive question.
+\subsection{Frozen points and the grid floor}\label{sec:repfloor}
+
+Table~\ref{tab:rep} lists the six frozen pairs with every result. The dev-fastest library differs by CPU: SVS Vamana
+LVQ on Intel, FAISS HNSW-SQ8 on AMD, and on Graviton4 FAISS HNSW float32 (CQADupStack) and FAISS binary HNSW (MS
+MARCO). Only one of the six is a binary HNSW. On MS MARCO our frozen point is the product's shipped default
+($S_1 = 400$). Figure~\ref{fig:pareto} shows every dev configuration as a quality--latency curve per system.
+
+On CQADupStack all three dev-fastest libraries sat at the lowest effort of the shared grid (ef or window 50). A post
+hoc dev sweep below the grid ran efforts 10 to 50, three rounds on one fresh instance per CPU type, with our frozen
+point in the same run. Effort \nm{floor-q-effort} still meets $\fr = 0.99$ for the FAISS HNSW, HNSW-SQ8 and USearch float16 graphs and
+is \nm{floor-gain-min}--\nm{floor-gain-max}\X faster than effort 50. Effort \nm{floor-nq-effort} does not meet it, and SVS LVQ has no
+qualifying window below 50, so the dev-fastest library would not change on any CPU. Dividing the held-out ratio by the
+library's dev gain gives CQADupStack ratios of \nm{floor-adj-amd} on AMD and \nm{floor-adj-arm} on Graviton4, instead
+of \nm{rep-ratio-amd-cqadup} and \nm{rep-ratio-arm-cqadup}, and leaves Intel at \nm{floor-adj-intel}. The
+pre-registered CQADupStack ratios on AMD and Graviton4 therefore overstate our advantage by about
+\nm{floor-gain-amd-r}\X, and ours stays faster. This adjustment is descriptive; the tests use the frozen points.
 
 \begin{table}[t]\centering\scriptsize
-\caption{Replication: frozen points (dev, $\fr = 0.99$). Effort: stage-1 size $S_1$ for ours; ef, or SVS search window,
-for the rival. Dev latency is the median of three rounds.}\label{tab:rep-points}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lllrlrr}\toprule
-CPU & Set & Rival (build) & Rival effort & Ours $S_1$ & Rival dev \us{} & Ours dev \us{}\\\midrule
-Intel & CQADupStack & SVS Vamana LVQ (degree 64) & window 50 & 200 & 237 & 164\\
-Intel & MS MARCO 1M & SVS Vamana LVQ (degree 64) & window 150 & 400 & 746 & 257\\
-AMD & CQADupStack & FAISS HNSW-SQ8 ($M$ 64, efC 800) & ef 50, refine 2 & 200 & 268 & 127\\
-AMD & MS MARCO 1M & FAISS HNSW-SQ8 ($M$ 64, efC 800) & ef 100, refine 2 & 400 & 544 & 190\\
-Graviton & CQADupStack & FAISS HNSW float32 ($M$ 64, efC 800) & ef 50 & 200 & 605 & 296\\
-Graviton & MS MARCO 1M & FAISS binary HNSW ($M$ 64, efC 800) & ef 300, refine 200 & 400 & 1038 & 425\\\bottomrule
-\end{tabular}
+\caption{\textbf{Six of six latency tests pass, also preloaded.} Replication, held-out, $\fr = 0.99$,
+bge-base-en-v1.5, one query at a time on one core. Library: the dev-fastest library and its frozen effort. Ratio:
+library time / our time, geometric mean over six instances, paired bootstrap interval; $p$: one-sided $t$-test; Holm
+over the six tests. Preloaded: the post hoc rerun. Retained: share of exact nDCG@10 above its one-sided 97.5\% bound
+(descriptive). Non-inf.: the pre-registered quality test after Holm.}\label{tab:rep}
+\setlength{\tabcolsep}{1.05pt}
+\begin{tabular}{lllrrllrrrl}\toprule
+ & & & & \multicolumn{3}{c}{Pre-registered latency} & & \multicolumn{2}{c}{Retained} & \\
+\cmidrule(lr){5-7}\cmidrule(lr){9-10}
+CPU & Set & Library (effort) & $S_1$ & Ratio & $p$ & Holm & Preloaded & Ours & Library & Non-inf.\\\midrule
+\inputtable{tables/rep-flagship.tex}
+\bottomrule\end{tabular}
 \end{table}
-
-\paragraph{Frozen points.} Table~\ref{tab:rep-points} lists them. On MS MARCO our frozen point is the product's
-shipped default ($S_1 = 400$). On CQADupStack the rival's effort sits at the bottom of the shared grid in
-\nm{rep-gridmin} of 3 cases (ef or window 50). After the held-out run we swept the four rival families frozen at 50 below
-the grid on CQADupStack dev (efforts 10 to 50, three rounds on one fresh instance per CPU type, our frozen point in the
-same run). Effort 40 still meets $\fr = 0.99$ for the FAISS HNSW, HNSW-SQ8 and USearch float16 graphs and is
-\nm{floor-gain-min}--\nm{floor-gain-max} times faster than effort 50; effort 30 does not meet it; SVS LVQ has no qualifying
-window below 50. The dev-chosen rival would not change on any CPU. If the held-out ratio is divided by the dev gain of
-the rival, the CQADupStack ratio becomes \nm{floor-adj-amd} on AMD and \nm{floor-adj-arm} on Graviton (from
-\nm{rep-ratio-amd-cqadup} and \nm{rep-ratio-arm-cqadup}) and stays \nm{floor-adj-intel} on Intel. This adjustment is descriptive; the pre-registered tests
-use the frozen points. Figure~\ref{fig:pareto} shows every dev configuration as a quality--latency curve per system.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\textwidth]{figures/pareto.pdf}
-\caption{Replication, dev queries: for each system, the fastest dev configuration at or above each retained share of
-exact nDCG@10 (median of three dev rounds), from 0.95. Blue: ours; red: the rival chosen on dev; grey: the other rival
-families. Dotted: $\fr = 0.99$. Our curve starts at the product's stage-1 floor; the rivals' curves at the bottom of the
-shared effort grid.}\label{fig:pareto}
+\caption{\textbf{At 0.99 retained, our curve is fastest in all six panels.} Replication, dev queries: for each system, the fastest dev configuration at
+or above each retained share of exact nDCG@10 (median of three dev rounds), from 0.95. Blue: ours; brown: the
+dev-fastest library; grey: the other library families. Dotted: $\fr = 0.99$. Our curve starts at the product's stage-1
+floor, the libraries' curves at the bottom of the shared effort grid.}\label{fig:pareto}
 \end{figure}
 
-\subsection{Results}
+\subsection{Latency: six of six}\label{sec:replat}
 
-\paragraph{Latency.} Table~\ref{tab:rep} gives the six pre-registered latency tests. All \nm{rep-lat-pass} pass after Holm;
-the geometric mean ratio over instances is \nm{rep-gm} (from \nm{rep-min} to \nm{rep-max}). At the 99th percentile the
-ratio is \nm{rep-p99}, so in the replication our tail is also shorter than the rival's. Our native calls take
-\nm{rep-native}\% of our timed query (median); the rest is JavaScript and metadata reads.
+Our cascade was faster than the dev-fastest library in all \nm{rep-n-w} pre-registered latency tests, and all of them pass after
+Holm (Table~\ref{tab:rep}, Figure~\ref{fig:forest}). The ratios range from \nm{rep-min} to \nm{rep-max}, with a
+geometric mean of \nm{rep-gm} over the \nm{rep-n-w} tests. The result holds for 0.5M to 1M vectors, one model, three cloud
+CPUs, one query at a time and one thread. At the 99th percentile the geometric mean ratio is \nm{rep-p99}, with the
+fault rule applied, so our tail was also shorter here than the library's.
 
-\paragraph{The fault rule.} The rule is the same for every system in form, but in practice it only ever reran or dropped
-our jobs: every job that exceeded the fault limit was ours, on MS MARCO, where our memory-mapped files are largest: \nm{rep-reruns-w} timed jobs (and four native-clock jobs) ran again and passed on the rerun; \nm{rep-dropped-w}
+\begin{figure}[t]\centering
+\includegraphics[width=0.78\textwidth]{figures/forest.pdf}
+\caption{\textbf{Six of six, with and without the fault rule.} Replication, held-out: library time / our time per CPU
+and set, with the 95\% paired bootstrap interval over the six instances. Filled: the pre-registered tests; open: the
+post hoc rerun with our index preloaded into memory. Dotted: parity. Right of it, ours is faster.}\label{fig:forest}
+\end{figure}
+
+\subsection{Page faults, the fault rule and the preloaded rerun}\label{sec:faults}
+
+Our index memory-maps its int8 rows and float16 vectors, while the libraries read their indexes into anonymous memory.
+The pre-read before each job loads our files into the page cache, but the operating system can evict pages again
+before or during the timed pass, which then reads them back from disk. A server whose index shares the page cache with
+other I/O can see the same effect. The post-freeze runs of the main study show this
+directly. Every slow round of ours had at least \nm{post-slow-faults-min} major page faults in its timed pass (median
+\nm{post-slow-faults-med}), against a median of \nm{post-fast-faults-med} in our other rounds, and no library round was
+slow (Appendix~\ref{app:post}).
+
+In the replication the fault rule was the same for every system in form, but in practice it only ever reran or
+dropped our jobs. Every job over the limit was ours, on MS MARCO, where our mapped files are largest.
+On the rerun, \nm{rep-reruns-pass-w} of the \nm{rep-reruns-w} timed jobs and all \nm{rep-native-reruns} native-clock jobs passed. Only \nm{rep-dropped-w}
 block was dropped (\nm{rep-sens-cell}, block 3: \nm{rep-sens-f1} and then \nm{rep-sens-f2} major faults in our timed
-pass). With that block put back, the AMD MS MARCO ratio falls to \nm{rep-sens-ratio} and the one-sided $p$ rises to
-\nm{rep-sens-p}, which would not pass. So that one pass depends on the pre-registered rule, which treats a job whose
-index was read from disk during timing as invalid for every system alike. Its result describes a server whose index stays
-in the page cache. On a developer's laptop, where other programs evict pages, that condition often does not hold;
-\S\ref{sec:losses} discusses that case.
+pass). With that block put back, the AMD MS MARCO ratio falls to \nm{rep-sens-ratio} and the
+one-sided $p$ rises to \nm{rep-sens-p}, which would not pass. That one pre-registered pass therefore depends on the
+rule, which treats a job whose index was read from disk during timing as invalid. Its result describes a server whose
+index stays in the page cache.
 
-\begin{table}[t]\centering\scriptsize
-\caption{Replication, held-out, latency (pre-registered test). Inst.: instances; Blocks: blocks kept (2 per instance).
-Ours and Rival: median over blocks of the per-block median, \us{}. Ratio: geometric mean over instances of rival / ours,
-with a paired bootstrap interval over instances. $p$: one-sided $t$-test, 5 degrees of freedom; Holm over the 6 tests at
-0.025.}\label{tab:rep}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{llllrrrrrl}\toprule
-CPU & Set & Rival & Inst. & Blocks & Ours \us{} & Rival \us{} & Ratio & $p$ & Holm\\\midrule
-\inputtable{tables/rep.tex}
-\bottomrule\end{tabular}
-\end{table}
+To remove that dependence, we added a product option that reads the int8 rows and the float16 vectors into anonymous
+memory at load (\texttt{SS\_HNSW\_PRELOAD=1}; result lists byte-identical to the mapped index). We ran the six tests
+again with the same plans, seeds and six fresh instances per CPU type, with every job of ours preloaded. The rerun was
+planned and frozen with file hashes before it ran (\texttt{POSTHOCFREEZE.json}), but it follows the replication results
+and is post hoc. All \nm{pl-n-w} latency tests pass (Table~\ref{tab:rep}, Figure~\ref{fig:forest}; ratios
+\nm{pl-min}--\nm{pl-max}, geometric mean \nm{pl-gm}), with all \nm{pl-blocks} blocks kept, \nm{pl-reruns-w} fault
+rerun and \nm{pl-dropped-w} dropped block. The quality tests read the same lists and give the same results
+(\nm{pl-qpass-w} of \nm{pl-n-w} pass). Preloading made our query \nm{pl-slow}\% slower (geometric mean). At 1M vectors it
+reads about \nm{pl-total-gb}~GB before the first query (int8 rows \nm{pl-int8-gb}~GB, float16 vectors
+\nm{pl-f16-gb}~GB), where the mapped index loads lazily. It also keeps that memory anonymous, where the mapping lets the
+operating system reclaim pages under memory pressure. The option therefore stays off by default, and the default keeps
+its dependence on the page cache (Section~\ref{sec:losses}).
 
-\begin{table}[t]\centering\scriptsize
-\caption{Replication, held-out, quality. Exact: mean nDCG@10 of exact search. Retained: mean($Q_{\text{sys}}$) /
-mean($Q_{\text{exact}}$), with the one-sided 97.5\% bound of the selection rule on the same scale in brackets (at least 0.99
-means the point meets $\fr$ by the bound; descriptive, computed after the held-out run). Diff: mean of per-query
-($Q_{\text{ours}} - Q_{\text{rival}}$) and its one-sided 97.5\% lower bound. Margin: $-0.005$ mean($Q_{\text{exact}}$). $p$ and
-Holm: the pre-registered non-inferiority test.}\label{tab:rep-q}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{llrllrrrrl}\toprule
-CPU & Set & Exact & Retained, ours & Retained, rival & Diff & Lower & Margin & $p$ & Holm\\\midrule
-\inputtable{tables/rep-q.tex}
-\bottomrule\end{tabular}
-\end{table}
+\paragraph{Sensitivity of the latency result.} Three analyses show how the six pre-registered ratios depend on the
+protocol. None of them is confirmatory, and the tests above use the frozen protocol.
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \emph{Frozen protocol:} \nm{rep-min}--\nm{rep-max}\X; all \nm{rep-n-w} tests pass.
+\item \emph{Dropped block put back:} the \nm{rep-sens-cell} ratio falls to \nm{rep-sens-ratio}\X with one-sided
+$p = \nm{rep-sens-p}$, so that test would not pass.
+\item \emph{Grid floor:} the dev-gain adjustment of Section~\ref{sec:repfloor} gives \nm{floor-adj-amd}\X (AMD) and
+\nm{floor-adj-arm}\X (Graviton4) on CQADupStack instead of \nm{rep-ratio-amd-cqadup}\X and
+\nm{rep-ratio-arm-cqadup}\X; descriptive, not a new measurement.
+\item \emph{Index preloaded (post hoc rerun):} \nm{pl-min}--\nm{pl-max}\X; all \nm{pl-n-w} tests pass
+(Table~\ref{tab:rep}).
+\end{itemize}
 
-\paragraph{Quality.} Table~\ref{tab:rep-q} separates three questions. \emph{Non-inferiority to the rival} (the
-pre-registered test) passes on MS MARCO on all three CPUs and fails on CQADupStack on all three. There the mean
-difference to the rival is between $-0.0010$ and $0.0000$ nDCG@10. On Intel and Graviton the lower bound falls below the
-margin of $-0.0021$; on AMD it is just above it (one-sided $p = 0.021$, below 0.025), and the test fails only after the
-Holm correction over the six tests. \emph{Retention against exact search} (descriptive): on MS MARCO our point keeps \nm{rep-share-ours-msm} of exact
-quality, with a bound of \nm{rep-share-ours-msm-lo}, so it meets 99\% by the bound; on CQADupStack it keeps
-\nm{rep-share-ours-cqa} by the point estimate, with a bound of \nm{rep-share-ours-cqa-lo}, so it does not meet 99\% by the
-bound, and neither does any of the three rivals. \emph{The joint claim} (faster and not worse than the rival by more than
-0.5\% of exact quality) holds in \nm{rep-joint} of \nm{rep-n} pairs, all on MS MARCO. On CQADupStack the speed advantage is
-shown, but at a retained quality that is not established at 99\%.
+\subsection{Quality}\label{sec:repquality}
+
+\paragraph{Non-inferiority.} Quality non-inferiority to the dev-fastest library passed on MS MARCO on all three CPUs
+and failed on CQADupStack on all three (Table~\ref{tab:rep}). On CQADupStack the mean difference to the library is
+between $\nm{rep-cqa-diff-min}$ and $\nm{rep-cqa-diff-max}$ nDCG@10. On Intel and Graviton4 the lower bound falls below the
+margin of $\nm{rep-cqa-margin}$. On AMD it lies just above it (one-sided $p = \nm{rep-q-p-amd-cqadup}$), and the test
+fails only after the Holm correction over the six tests. The joint claim, faster and not worse than the library by more
+than 0.5\% of exact quality, holds in \nm{rep-joint-w} of \nm{rep-n-w} pairs, all on MS MARCO.
+
+\paragraph{Retention.} Whether our point keeps 99\% of exact quality is a separate, descriptive question. On MS MARCO
+it keeps \nm{rep-share-ours-msm} of exact quality with a bound of \nm{rep-share-ours-msm-lo}, so it meets 99\% by the
+bound. On CQADupStack it keeps \nm{rep-share-ours-cqa} by the point estimate with a bound of
+\nm{rep-share-ours-cqa-lo}, so it does not meet 99\% by the bound, and neither does any of the three libraries. This
+pattern is what selection at the boundary leads to: the fastest configuration that passes on dev sits near the
+boundary, so fresh data move it either way (Section~\ref{sec:primary}). On CQADupStack the speed advantage is therefore
+shown at a retained quality that is not established at 99\%.
