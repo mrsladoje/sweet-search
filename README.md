@@ -18,7 +18,6 @@ Every coding agent today reaches for grep + Read by reflex. *sweet-search* chall
 [![inference](https://img.shields.io/badge/inference-100%25%20local-success)](#the-index)
 [![video](https://img.shields.io/badge/video-watch%20the%2040s%20film-red?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=lJzgXRQprs4)
 
-**📄 Papers**<br>
 [![arXiv 2612.13986](https://img.shields.io/badge/arXiv%202612.13986-MaxSim%20kernels%20%28LIRK--Bench%29-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.13986)
 [![arXiv 2612.14076](https://img.shields.io/badge/arXiv%202612.14076-ANN%20vector%20search%20benchmark-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.14076)
 
