@@ -36,4 +36,7 @@ preferred-citation:
     - type: doi
       value: "10.5281/zenodo.24983320"
       description: "Raw results and replay format (Zenodo)"
-  # arXiv identifier: add here after submission (type: other, value: "arXiv:NNNN.NNNNN")
+    - type: other
+      value: "arXiv:2612.13986"
+      description: "Paper (arXiv)"
+  url: "https://arxiv.org/abs/2612.13986"

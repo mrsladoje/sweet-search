@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, please cite the paper below. Software citation: use the fields of this file."
+type: software
+title: "ANN benchmark at fixed retrieval quality (hnsw-rivals)"
+abstract: "A benchmark of approximate nearest-neighbour libraries on CPUs, where each system runs at its fastest configuration that keeps 99% of exact-search retrieval quality. Harness, frozen configurations, records and analysis."
+authors:
+  - family-names: "Sladojević"
+    given-names: "Marko"
+    affiliation: "Faculty of Technical Sciences, University of Novi Sad"
+repository-code: "https://github.com/mrsladoje/sweet-search"
+license: Apache-2.0
+keywords:
+  - approximate nearest neighbour search
+  - HNSW
+  - vector search
+  - benchmark
+  - retrieval quality
+  - CPU
+version: "1.0"
+date-released: 2026-12-08
+doi: "10.5281/zenodo.24983322"
+preferred-citation:
+  type: article
+  title: "Evaluating Vector Search at Fixed Retrieval Quality: A Cross-Architecture CPU Benchmark of ANN Libraries"
+  authors:
+    - family-names: "Sladojević"
+      given-names: "Marko"
+      affiliation: "Faculty of Technical Sciences, University of Novi Sad"
+    - family-names: "Arsenović"
+      given-names: "Marko"
+      affiliation: "Faculty of Technical Sciences, University of Novi Sad"
+      email: "arsenovic@uns.ac.rs"
+  journal: "arXiv preprint"
+  year: 2026
+  url: "https://arxiv.org/abs/2612.14076"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.14076"
+      description: "Paper (arXiv)"
+    - type: doi
+      value: "10.5281/zenodo.24983322"
+      description: "Raw results and records (Zenodo)"

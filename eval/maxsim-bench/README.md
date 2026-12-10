@@ -6,7 +6,8 @@ implementation we could find, each in its fastest configuration, on Apple Silico
 x86. Published numbers come only from **held-out** data.
 
 - Paper: *MaxSim Is Not One Function: LIRK-Bench, a Benchmark of CPU Late-Interaction Kernels for
-  ColBERT-Style Reranking* (M. Sladojević, M. Arsenović). Sources and analysis in [paper/](paper/);
+  ColBERT-Style Reranking* (M. Sladojević, M. Arsenović), arXiv:2612.13986,
+  https://arxiv.org/abs/2612.13986. Sources and analysis in [paper/](paper/);
   citation file [paper/CITATION.cff](paper/CITATION.cff).
 - Raw results of the paper (every arm, round and call; held-out and post-freeze reruns):
   Zenodo, https://doi.org/10.5281/zenodo.24983320.

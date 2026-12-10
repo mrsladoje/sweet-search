@@ -608,6 +608,7 @@ One question: ***how well does `ss-search` rank code on the standard academic su
 <tr><td valign="top"><b>💾&nbsp;Index RAM</b> (140k vectors)</td><td><code>297 MB</code> vs <code>517 MB–2.0 GB</code> for FAISS</td></tr>
 <tr><td valign="top"><b>🧪&nbsp;Queries</b></td><td>2,400 GCSN held-out (seed 42) + dev-repo distractors · 1,200 AdvTest</td></tr>
 <tr><td valign="top"><b>📊&nbsp;All results</b></td><td><a href="eval/benchmarks/hnsw-rivals/paper/RESULTS-paper.md">RESULTS-paper.md</a></td></tr>
+<tr><td valign="top"><b>📄&nbsp;Paper</b></td><td><a href="https://arxiv.org/abs/2612.14076">arXiv:2612.14076</a> · raw data <a href="https://doi.org/10.5281/zenodo.24983322">Zenodo</a></td></tr>
 </table>
 
 <br>
@@ -655,7 +656,7 @@ One question: ***how well does `ss-search` rank code on the standard academic su
 
 <sub>× = geometric mean of per-call ratios · warm, all cores</sub><br>
 <sub>each rival at its fastest config · [where we lose](eval/maxsim-bench/RESULTS.md)</sub><br>
-<sub>[method](eval/maxsim-bench/README.md)</sub>
+<sub>[method](eval/maxsim-bench/README.md) · [📄 paper](https://arxiv.org/abs/2612.13986)</sub>
 
 </td>
 </tr>

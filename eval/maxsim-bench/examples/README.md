@@ -93,7 +93,7 @@ The scoring contracts (`S`, `Spre`, `C`, `Spre-pad0`) are defined at the top of 
 - Benchmark README: [../README.md](../README.md). Results: [../RESULTS.md](../RESULTS.md).
 - Paper sources and analysis code: [../paper/](../paper/). Citation file: [../paper/CITATION.cff](../paper/CITATION.cff).
 - Raw results and replay format (Zenodo): https://doi.org/10.5281/zenodo.24983320
-- Paper (arXiv): identifier added after submission.
+- Paper (arXiv): https://arxiv.org/abs/2612.13986
 
 ## How to cite
 
@@ -102,7 +102,7 @@ The scoring contracts (`S`, `Spre`, `C`, `Spre-pad0`) are defined at the top of 
   title        = {{MaxSim} Is Not One Function: {LIRK-Bench}, a Benchmark of {CPU} Late-Interaction Kernels for {ColBERT}-Style Reranking},
   author       = {Sladojević, Marko and Arsenović, Marko},
   year         = {2026},
-  eprint       = {XXXX.XXXXX},   % arXiv identifier, set after submission
+  eprint       = {2612.13986},
   archivePrefix = {arXiv},
   primaryClass = {cs.IR},
   note         = {Raw results: Zenodo, doi:10.5281/zenodo.24983320. Repository: https://github.com/mrsladoje/sweet-search}

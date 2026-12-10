@@ -1,6 +1,9 @@
 # HNSW rivals paper — harness, frozen points, analysis
 
-The benchmark behind the paper draft in `draft/` (plan: `../PAPER_PLAN.md`; formats: `DESIGN.md`).
+The benchmark behind the paper *Evaluating Vector Search at Fixed Retrieval Quality: A Cross-Architecture CPU
+Benchmark of ANN Libraries* (M. Sladojević, M. Arsenović), arXiv:2612.14076, https://arxiv.org/abs/2612.14076.
+Sources in `draft/` (plan: `../PAPER_PLAN.md`; formats: `DESIGN.md`). Raw results: Zenodo,
+https://doi.org/10.5281/zenodo.24983322. Citation file: [CITATION.cff](CITATION.cff).
 Frozen at commit `ab48ad61` (tag `hnsw-rivals-freeze-2026-10-17-v2`); `FREEZE.json` holds the SHA-256 of
 every frozen file. Held-out results come only from binaries built from that commit.
 
